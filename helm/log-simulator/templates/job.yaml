@@ -1,0 +1,55 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-logsim
+  labels:
+    app: log-simulator
+spec:
+  backoffLimit: 0
+  completions: 1
+  parallelism: 1
+
+  template:
+    metadata:
+      labels:
+        app: log-simulator
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: logsim
+          image: "{{ required "image.repository is required" .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+
+          command:
+            - {{ .Values.simulator.command | quote }}
+
+          args:
+            - "--rate"
+            - {{ .Values.simulator.rate | quote }}
+            - "--count"
+            - {{ .Values.simulator.count | quote }}
+            - "--scenario"
+            - {{ .Values.simulator.scenario | quote }}
+            - "--seed"
+            - {{ .Values.simulator.seed | quote }}
+            - "--output"
+            - {{ .Values.simulator.output | quote }}
+
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+

@@ -1,0 +1,21 @@
+image:
+  repository: ""
+  tag: "v1"
+  pullPolicy: IfNotPresent
+
+simulator:
+  command: "logsim-app"
+  rate: 10
+  count: 1000
+  scenario: "error-storm"
+  seed: 42
+  output: "-"
+
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "500m"
+    memory: "256Mi"
+

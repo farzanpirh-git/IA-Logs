@@ -1,0 +1,39 @@
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+**/tfplan
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+
+# Local credentials
+.env
+.env.*
+!.env.example
+.aws/
+*.pem
+*.key
+kubeconfig
+
+# Generated Helm files
+*local-values*.yaml
+*secret-values*.yaml
+*rendered*.yaml
+*.tgz
+
+# Generated logs
+logs/
+*.jsonl
+*.ndjson
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# macOS
+.DS_Store

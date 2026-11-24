@@ -1,0 +1,7 @@
+apiVersion: v2
+name: log-simulator
+description: Expanso log simulator Kubernetes Job
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+
