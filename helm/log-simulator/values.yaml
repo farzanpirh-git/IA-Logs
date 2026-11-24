@@ -1,21 +1,45 @@
+
 image:
   repository: ""
   tag: "v1"
   pullPolicy: IfNotPresent
 
-simulator:
-  command: "logsim-app"
-  rate: 10
-  count: 1000
-  scenario: "error-storm"
-  seed: 42
-  output: "-"
+simulators:
+  - name: payment
+    service: payment-service
+    sourceType: application
+    command: logsim-app
+    scenario: error-storm
+    rate: 20
+    count: 2000
+    seed: 101
+
+  - name: authentication
+    service: authentication-service
+    sourceType: application
+    command: logsim-app
+    scenario: error-storm
+    rate: 15
+    count: 1500
+    seed: 202
+
+  - name: orders
+    service: order-service
+    sourceType: application
+    command: logsim-app
+    scenario: error-storm
+    rate: 10
+    count: 1000
+    seed: 303
 
 resources:
   requests:
-    cpu: "100m"
-    memory: "128Mi"
+    cpu: "50m"
+    memory: "64Mi"
   limits:
-    cpu: "500m"
-    memory: "256Mi"
+    cpu: "200m"
+    memory: "128Mi"
+
+job:
+  backoffLimit: 0
 

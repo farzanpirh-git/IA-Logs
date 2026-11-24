@@ -1,18 +1,31 @@
+
+{{- $root := . -}}
+{{- range $sim := .Values.simulators }}
+---
 apiVersion: batch/v1
 kind: Job
+
 metadata:
-  name: {{ .Release.Name }}-logsim
+  name: {{ $root.Release.Name }}-{{ $sim.name }}
   labels:
-    app: log-simulator
+    app.kubernetes.io/name: log-simulator
+    app.kubernetes.io/instance: {{ $root.Release.Name }}
+    lab.ia-logs/source: {{ $sim.name | quote }}
+
 spec:
-  backoffLimit: 0
+  backoffLimit: {{ $root.Values.job.backoffLimit }}
   completions: 1
   parallelism: 1
 
   template:
     metadata:
       labels:
-        app: log-simulator
+        app.kubernetes.io/name: log-simulator
+        app.kubernetes.io/instance: {{ $root.Release.Name }}
+        lab.ia-logs/source: {{ $sim.name | quote }}
+        lab.ia-logs/service: {{ $sim.service | quote }}
+        lab.ia-logs/source-type: {{ $sim.sourceType | quote }}
+
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
@@ -25,26 +38,26 @@ spec:
 
       containers:
         - name: logsim
-          image: "{{ required "image.repository is required" .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          image: "{{ required "image.repository is required" $root.Values.image.repository }}:{{ $root.Values.image.tag }}"
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
 
           command:
-            - {{ .Values.simulator.command | quote }}
+            - {{ $sim.command | quote }}
 
           args:
             - "--rate"
-            - {{ .Values.simulator.rate | quote }}
+            - {{ $sim.rate | quote }}
             - "--count"
-            - {{ .Values.simulator.count | quote }}
+            - {{ $sim.count | quote }}
             - "--scenario"
-            - {{ .Values.simulator.scenario | quote }}
+            - {{ $sim.scenario | quote }}
             - "--seed"
-            - {{ .Values.simulator.seed | quote }}
+            - {{ $sim.seed | quote }}
             - "--output"
-            - {{ .Values.simulator.output | quote }}
+            - "-"
 
           resources:
-            {{- toYaml .Values.resources | nindent 12 }}
+            {{- toYaml $root.Values.resources | nindent 12 }}
 
           securityContext:
             allowPrivilegeEscalation: false
@@ -52,4 +65,5 @@ spec:
             capabilities:
               drop:
                 - ALL
+{{- end }}
 

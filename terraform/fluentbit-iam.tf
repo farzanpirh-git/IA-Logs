@@ -73,11 +73,8 @@ data "aws_iam_policy_document" "fluentbit_s3" {
     actions = [
       "s3:GetBucketLocation",
       "s3:ListBucket",
-      "s3:ListBucketMultipartUploads"
-   ]
-
+      "s3:ListBucketMultipartUploads",
    # Object-level actions
-   actions = [
      "s3:PutObject",
      "s3:AbortMultipartUpload",
      "s3:ListMultipartUploadParts"
