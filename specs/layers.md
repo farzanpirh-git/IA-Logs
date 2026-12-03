@@ -29,9 +29,21 @@ These are logical models for planning the first implementation. Names below iden
 | EKS | Deployment configuration and secret references → frontend, backend and LLM workloads. | Require cloud bootstrap credentials, workload IAM role, separate frontend and LLM pods, a single backend pod with shared persistent SQLite, and same-origin routing. | EKS-01 |
 | Cross-layer evaluation | Fixed clock, versioned scorer and fixture provenance → observations through normal entry points. | Compare calls, counts and externally visible state before and after replay or failure. | ACCEPT-01 |
 
+## HTTP contract blueprint
+
+Use the [TypeScript DTOs](../apps/web/frontend-app/src/types/) as the HTTP contract blueprint. The API maps SQLite identities to opaque string IDs and Unix seconds to ISO 8601 UTC timestamps. Wire fields use camelCase. Counts are events, rates are events per minute, and chart intervals are in seconds. Report bounds are required and end-exclusive. Omit unused filters. FastAPI validates values before querying storage.
+
+- Collection responses use `{ items, page, pageSize, total }`. Page is a one-based integer and page size is an integer from 1 through 100. Total counts all matches under the same filters. An out-of-range page returns an empty array and the matching total. Apply a stable public ID tie-breaker at equal sort keys. Validation failures use HTTP 422 and `{ code, message, details? }`.
+- A ranked row's priority is the highest historical priority among its matching events. Individual events identify their historical assessment. Each detail page carries the assessments referenced by that page, including distinct model or scoring-set versions. Scoring-set versions are positive integers. Source events expose `originalText` and templates expose `normalizedPattern`.
+- A bootstrap account can have a null email. Session responses carry a CSRF token and expiry timestamp, with session authentication carried by the HttpOnly cookie. Mutations that change account credentials require the current password.
+- A resolved incident has an actor and timestamp. Its resolution text and optional root cause map to separate SQLite fields. The existing single textarea can supply the resolution text. Digest recipients are a send-time snapshot, and each incident belongs to one digest. The contract fixture shows a single digest for INC-1042 to match the persistence rule.
+- Retention null disables expiry. Unconfigured SES fields, chat endpoint, prompt and scoring set are represented by null. A supplied chat base URL is validated against deployment configuration and resolves to an endpoint key internally. The API returns the public base URL for display.
+
+The Stage 2A client reads its base URL and mock flag from public environment variables. It returns typed JSON or an explicitly requested empty response and exposes HTTP status, error code, and message for failures. The client accepts per-request headers for CSRF and an optional bearer token provider. Mutations are sent once per call.
+
 ## Decisions to close for the affected slice
 
 - Inspect the actual downloaded archive before fixing manifest field names, Parquet types, recognized Apache/MySQL timestamp formats, or the local mapping to stable object locations. Capture a minimal sanitized fixture preserving the real shape.
 - Record model artifact version, preprocessing, tensors, and output-to-priority mapping when the bundled scorer is available. Keep the deterministic scorer contract identical.
 - Minute rollups omit within-minute distribution. Specify and test how report queries honor non-minute-aligned UTC bounds and sample searches consistently with Parquet detail. Record the decision in the brief and API contract before implementing those queries.
-- Specify exact HTTP payloads, validation errors, pagination, and retry-visible outcomes with the first route consumer. Resolve late-event alert window boundaries, digest delivery after an ambiguous provider response, and retention cutoffs in the relevant slice before coding them.
+- Confirm route paths and retry-visible outcomes with the first route consumer. Resolve late-event alert window boundaries, digest delivery after an ambiguous provider response, and retention cutoffs in the relevant slice before coding them.

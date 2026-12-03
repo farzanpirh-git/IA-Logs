@@ -1,5 +1,12 @@
 [
   {
+    "id": "WEB-02",
+    "owner": "apps/web",
+    "setup": "Stage 2A draft DTOs, an injected fetch double, and the Nov 27 demo fixture.",
+    "input": "Read the last-hour dashboard fixture, send a JSON mutation returning 204, request a page returning JSON, and exercise 422 validation and 503 plain-text responses. Modify a deep clone of the fixture.",
+    "expected": "The fixture has 628 events across 5 ranked rows, with 628 events in the chart buckets. The wrapper sends JSON and handles the empty response, returns the page, and reports both errors with their original HTTP status. Changing the clone leaves the imported fixture intact."
+  },
+  {
     "id": "WEB-01",
     "owner": "apps/web",
     "setup": "The source fixture has prod/api/pod-a and staging/api/pod-b. Matching prod events occur at 00:00 and 00:01 UTC on Nov 1.",
@@ -12,6 +19,13 @@
     "setup": "Authenticated session with access to dashboard reports.",
     "input": "Request a valid UTC range. Repeat with from equal to to and with priority P5.",
     "expected": "The valid request returns the scoped report. Both invalid requests produce client validation errors before a report query runs."
+  },
+  {
+    "id": "API-03",
+    "owner": "backend/api",
+    "setup": "A bootstrap account has no email and a log detail fixture has two events for one template assessed by different scoring versions. A resolved incident and a single digest reference that template.",
+    "input": "Read the account and session, request both events on one detail page, request an out-of-range page, and request page sizes 0 and 101. Read the incident and digest history.",
+    "expected": "The account exposes a null email and the session exposes an expiry. Each event resolves to its historical assessment, including the scoring-set version. The out-of-range page is empty with total 2. Invalid sizes return HTTP 422 with code and message. The resolved incident has a resolver and timestamp, and appears in only one digest."
   },
   {
     "id": "API-02",
