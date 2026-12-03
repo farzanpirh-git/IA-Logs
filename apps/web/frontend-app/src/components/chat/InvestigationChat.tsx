@@ -3,9 +3,19 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { getIncident } from "@/services/alerts.service";
-import { getChatThread, getChatThreads } from "@/services/chat.service";
+import {
+  createChatThread,
+  getChatThread,
+  getChatThreads,
+  sendChatMessage,
+} from "@/services/chat.service";
 import { getSettings } from "@/services/settings.service";
-import type { ChatThreadResponse } from "@/types/chat.dto";
+import type { ChatThreadResponse, InvestigationScope } from "@/types/chat.dto";
+import {
+  MutationButton,
+  MutationFeedback,
+  useMutation,
+} from "../MutationState";
 import { PageControls, ReadState, useRead } from "../ReadState";
 import {
   actions,
@@ -17,14 +27,17 @@ import {
   item,
   pad,
   Panel,
-  pill,
-  primary,
   sectionHead,
   small,
   stack,
   textButton,
 } from "../ui";
-import { reportForm, utc, type Scope } from "../dashboard/report";
+import {
+  reportForm,
+  toReportScope,
+  utc,
+  type Scope,
+} from "../dashboard/report";
 
 function Bubble({ user, children }: { user?: boolean; children: ReactNode }) {
   return (
@@ -113,6 +126,8 @@ export default function InvestigationChat({
   const [threadId, setThreadId] = useState<string>();
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState("");
+  const [action, setAction] = useState<"new" | "send">("send");
+  const write = useMutation();
   const templateIds = cleared
     ? []
     : (query.patterns?.split(",").filter(Boolean) ?? []);
@@ -152,6 +167,26 @@ export default function InvestigationChat({
   function reset() {
     setThreadId(undefined);
     setDraft("");
+    write.clear();
+  }
+
+  async function openNewThread() {
+    const report = toReportScope(scope);
+    let selection: InvestigationScope;
+    if (thread.data) selection = thread.data.thread.scope;
+    else if (incidentId) selection = { kind: "incident", incidentId };
+    else {
+      if (!report)
+        throw new Error(
+          "Choose a valid dashboard time range before starting a chat.",
+        );
+      selection = { kind: "dashboard", report, templateIds };
+    }
+    const detail = await createChatThread({ scope: selection });
+    setThreadId(detail.thread.id);
+    if (page !== 1) setPage(1);
+    else list.retry();
+    return detail.thread.id;
   }
 
   return (
@@ -159,15 +194,13 @@ export default function InvestigationChat({
       <section className={card + " " + pad}>
         <header className={sectionHead}>
           <h2 className={heading}>Local LLM</h2>
-          <span className={pill + " bg-[#e9effa] text-[#375172]"}>
-            Read-only
-          </span>
         </header>
         <div className={actions + " mt-[7px] mb-3"}>
           <small className={small}>{scopeLabel}</small>
           {(templateIds.length > 0 || incidentId) && (
             <button
               className={button}
+              disabled={write.pending}
               onClick={() => {
                 reset();
                 setPage(1);
@@ -177,9 +210,22 @@ export default function InvestigationChat({
               Clear selection
             </button>
           )}
-          <button className={button} onClick={reset}>
+          <MutationButton
+            type="button"
+            secondary
+            disabled={write.pending}
+            pending={write.pending && action === "new"}
+            onClick={() => {
+              setAction("new");
+              void write.run(async () => {
+                await openNewThread();
+                setDraft("");
+                return "Investigation started.";
+              });
+            }}
+          >
             New chat
-          </button>
+          </MutationButton>
         </div>
         <div
           aria-live="polite"
@@ -193,7 +239,8 @@ export default function InvestigationChat({
             )
           ) : (
             <p className="text-muted">
-              Select an investigation to read its messages.
+              Ask a question about the selected logs or open an earlier
+              investigation.
             </p>
           )}
         </div>
@@ -211,13 +258,26 @@ export default function InvestigationChat({
         </details>
         <button
           className={button}
+          disabled={write.pending}
           onClick={() => setDraft("What should I check first?")}
         >
           Suggest the first checks
         </button>
         <form
           className="mt-2.5 flex gap-2"
-          onSubmit={(event) => event.preventDefault()}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setAction("send");
+            void write.run(async () => {
+              const content = draft.trim();
+              if (!content) throw new Error("Enter a message.");
+              const id = threadId ?? (await openNewThread());
+              await sendChatMessage(id, { content });
+              setDraft("");
+              thread.retry();
+              return "Message sent.";
+            });
+          }}
         >
           <input
             className={field + " flex-1"}
@@ -225,12 +285,21 @@ export default function InvestigationChat({
             placeholder="Ask about the logs…"
             maxLength={500}
             value={draft}
+            disabled={write.pending}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <button className={primary} disabled>
+          <MutationButton
+            pending={write.pending && action === "send"}
+            disabled={
+              write.pending ||
+              !draft.trim() ||
+              Boolean(threadId && !thread.data)
+            }
+          >
             Send
-          </button>
+          </MutationButton>
         </form>
+        <MutationFeedback {...write} />
       </section>
       <aside className={stack}>
         <Panel title="Related chat history">
@@ -248,9 +317,11 @@ export default function InvestigationChat({
                   )}
                   <button
                     className={textButton}
+                    disabled={write.pending}
                     onClick={() => {
                       setThreadId(itemData.id);
                       setDraft("");
+                      write.clear();
                     }}
                   >
                     {itemData.title}

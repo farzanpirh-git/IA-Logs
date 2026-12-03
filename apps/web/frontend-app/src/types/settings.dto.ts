@@ -30,7 +30,8 @@ export interface UpdateChatEndpointRequest {
 }
 
 export type ChatEndpointTestResponse =
-  { status: "reachable" } | { status: "unreachable"; message: string };
+  | { status: "reachable"; simulated?: true }
+  | { status: "unreachable"; message: string };
 
 export interface UpdateChatPromptRequest {
   instructions: string;

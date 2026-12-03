@@ -1,12 +1,7 @@
 import { config } from "../lib/config";
 import { ApiError, httpClient } from "../lib/http-client";
-import { deepClone, simulateNetworkDelay } from "../lib/mock-utils";
-import {
-  defaultReportScopeMock,
-  logAssessmentsMock,
-  logEventsMock,
-  logTemplatesMock,
-} from "../mocks/logs.mock";
+import { simulateNetworkDelay } from "../lib/mock-utils";
+import { readLogFixtures } from "../mocks/mock-store";
 import type {
   DashboardRequest,
   DashboardResponse,
@@ -20,6 +15,7 @@ import type {
   SourceOptions,
 } from "../types/logs.dto";
 import { missing, paginate, withQuery } from "./read-utils";
+import { requireMockWorkspace } from "./write-utils";
 
 const ranks: Priority[] = ["P1", "P2", "P3", "P4"];
 const sourceKeys = [
@@ -31,7 +27,7 @@ const sourceKeys = [
 ] as const;
 
 export function defaultReportRange(): Pick<ReportScope, "from" | "to"> {
-  if (config.useMocks) return { ...defaultReportScopeMock };
+  if (config.useMocks) return readLogFixtures().scope;
   const end = Math.floor(Date.now() / 60_000) * 60_000;
   return {
     from: new Date(end - 3_600_000).toISOString(),
@@ -39,7 +35,7 @@ export function defaultReportRange(): Pick<ReportScope, "from" | "to"> {
   };
 }
 
-function selectReport(scope: ReportScope) {
+export function selectMockReport(scope: ReportScope) {
   const from = Date.parse(scope.from);
   const to = Date.parse(scope.to);
   if (
@@ -57,11 +53,7 @@ function selectReport(scope: ReportScope) {
     });
   }
 
-  const { events, templates, assessments } = deepClone({
-    events: logEventsMock,
-    templates: logTemplatesMock,
-    assessments: logAssessmentsMock,
-  });
+  const { events, templates, assessments } = readLogFixtures();
   const byAssessment = new Map(assessments.map((item) => [item.id, item]));
   const priorityOf = (event: LogEvent) =>
     byAssessment.get(event.assessmentId)!.priority;
@@ -141,7 +133,9 @@ export async function getDashboard({
       withQuery("/dashboard", { ...scope, page, pageSize }),
     );
   await simulateNetworkDelay();
-  const { from, to, groups, priorityOf, sourceOptions } = selectReport(scope);
+  requireMockWorkspace();
+  const { from, to, groups, priorityOf, sourceOptions } =
+    selectMockReport(scope);
   const rows = groups.map((group) => group.row);
   const secondsPerDay = 86_400;
   const targetInterval = (to - from) / 1000 / 24;
@@ -195,7 +189,8 @@ export async function getLogDetail({
       }),
     );
   await simulateNetworkDelay();
-  const { groups, templates, assessments } = selectReport(scope);
+  requireMockWorkspace();
+  const { groups, templates, assessments } = selectMockReport(scope);
   const template =
     templates.find((item) => item.id === templateId) ?? missing("Log pattern");
   const group = groups.find((item) => item.row.template.id === templateId);

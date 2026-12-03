@@ -1,10 +1,27 @@
 "use client";
 
 import { getAccount } from "@/services/account.service";
-import { getSettings } from "@/services/settings.service";
+import {
+  getSettings,
+  testChatEndpoint,
+  updateChatEndpoint,
+  updateChatPrompt,
+  updateEmailSettings,
+  updateRetention,
+  updateScoringQuestions,
+} from "@/services/settings.service";
 import { ReadState, useRead } from "../ReadState";
 import { field, Label, pair, Panel, small, stack } from "../ui";
-import PreviewForm from "./PreviewForm";
+import AccountForm from "./AccountForm";
+import SettingsForm from "./SettingsForm";
+
+function value(data: FormData, field: string) {
+  return String(data.get(field) ?? "");
+}
+function days(data: FormData, field: string) {
+  const raw = value(data, field);
+  return raw === "" ? null : Number(raw);
+}
 
 export default function SettingsPanels() {
   const accountRead = useRead("account", getAccount);
@@ -17,39 +34,7 @@ export default function SettingsPanels() {
       <div className={stack}>
         {account ? (
           <Panel title="My account">
-            <PreviewForm save="Save account settings">
-              <div className={pair}>
-                <Label title="Username">
-                  <input
-                    className={field}
-                    name="username"
-                    defaultValue={account.username}
-                    required
-                  />
-                </Label>
-                <Label title="Email address">
-                  <input
-                    className={field}
-                    name="email"
-                    type="email"
-                    defaultValue={account.email ?? ""}
-                    required
-                  />
-                </Label>
-              </div>
-              <Label title="New password">
-                <input
-                  className={field}
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder="Optional"
-                />
-                <small className={small}>
-                  Leave blank to keep your current password.
-                </small>
-              </Label>
-            </PreviewForm>
+            <AccountForm initial={account} />
           </Panel>
         ) : (
           <ReadState label="account settings" {...accountRead} />
@@ -80,13 +65,23 @@ export default function SettingsPanels() {
               </small>
             </Panel>
             <Panel title="Log retention">
-              <PreviewForm save="Save retention settings">
+              <SettingsForm
+                save="Save retention settings"
+                onSave={async (data) => {
+                  return updateRetention({
+                    rawDays: days(data, "rawDays"),
+                    parquetDays: days(data, "parquetDays"),
+                    sqliteDays: days(data, "sqliteDays"),
+                  });
+                }}
+              >
                 <small className={small}>
                   Leave a field blank to keep that data indefinitely. Shorter
                   retention can expire existing data in the deployed app.
                 </small>
                 <Label title="Raw logs in S3 (days)">
                   <input
+                    name="rawDays"
                     className={field}
                     type="number"
                     min="1"
@@ -96,6 +91,7 @@ export default function SettingsPanels() {
                 </Label>
                 <Label title="LogAn Parquet in S3 (days)">
                   <input
+                    name="parquetDays"
                     className={field}
                     type="number"
                     min="1"
@@ -105,6 +101,7 @@ export default function SettingsPanels() {
                 </Label>
                 <Label title="Dashboard log records in SQLite (days)">
                   <input
+                    name="sqliteDays"
                     className={field}
                     type="number"
                     min="1"
@@ -112,13 +109,22 @@ export default function SettingsPanels() {
                     defaultValue={settings.retention.sqliteDays ?? ""}
                   />
                 </Label>
-              </PreviewForm>
+              </SettingsForm>
             </Panel>
             <Panel title="Amazon SES email alerts">
-              <PreviewForm save="Save email settings">
+              <SettingsForm
+                save="Save email settings"
+                onSave={async (data) => {
+                  return updateEmailSettings({
+                    region: value(data, "region"),
+                    sender: value(data, "sender"),
+                  });
+                }}
+              >
                 <div className={pair}>
                   <Label title="SES region">
                     <input
+                      name="region"
                       className={field}
                       defaultValue={settings.email.region ?? ""}
                       required
@@ -126,6 +132,7 @@ export default function SettingsPanels() {
                   </Label>
                   <Label title="From email">
                     <input
+                      name="sender"
                       className={field}
                       type="email"
                       defaultValue={settings.email.sender ?? ""}
@@ -141,7 +148,7 @@ export default function SettingsPanels() {
                   The deployed backend uses its AWS IAM role to send through the
                   SES API. Manage recipients under Alerts &amp; Issues.
                 </small>
-              </PreviewForm>
+              </SettingsForm>
             </Panel>
           </>
         ) : (
@@ -151,9 +158,25 @@ export default function SettingsPanels() {
       {settings && (
         <div className={stack}>
           <Panel title="Chat LLM">
-            <PreviewForm save="Save chat model settings" connectionTest>
+            <SettingsForm
+              save="Save chat model settings"
+              onSave={async (data) => {
+                return updateChatEndpoint({ baseUrl: value(data, "baseUrl") });
+              }}
+              onTest={async (data) => {
+                const result = await testChatEndpoint({
+                  baseUrl: value(data, "baseUrl"),
+                });
+                if (result.status === "unreachable")
+                  throw new Error(result.message);
+                return result.simulated
+                  ? "Chat endpoint passed the simulated test."
+                  : "Chat endpoint is reachable.";
+              }}
+            >
               <Label title="OpenAI-compatible base URL">
                 <input
+                  name="baseUrl"
                   id="llm-base-url"
                   className={field + " font-mono"}
                   type="url"
@@ -166,12 +189,20 @@ export default function SettingsPanels() {
               <small className={small}>
                 The API base URL configured for investigation chat.
               </small>
-            </PreviewForm>
+            </SettingsForm>
           </Panel>
           <Panel title="Default chat prompt">
-            <PreviewForm save="Save default instructions">
+            <SettingsForm
+              save="Save default instructions"
+              onSave={async (data) => {
+                return updateChatPrompt({
+                  instructions: value(data, "instructions"),
+                });
+              }}
+            >
               <Label title="Instructions for future chats">
                 <textarea
+                  name="instructions"
                   className={field}
                   rows={5}
                   defaultValue={settings.chatPrompt?.instructions ?? ""}
@@ -181,12 +212,21 @@ export default function SettingsPanels() {
                   starts.
                 </small>
               </Label>
-            </PreviewForm>
+            </SettingsForm>
           </Panel>
           <Panel title="Log-scoring questions">
-            <PreviewForm save="Save scoring questions">
+            <SettingsForm
+              save="Save scoring questions"
+              onSave={async (data) => {
+                const result = await updateScoringQuestions({
+                  questions: value(data, "questions").split("\n"),
+                });
+                return { questions: result.questions.join("\n") };
+              }}
+            >
               <Label title="Questions used to assess criticality">
                 <textarea
+                  name="questions"
                   className={field}
                   rows={7}
                   required
@@ -199,7 +239,7 @@ export default function SettingsPanels() {
                   experience.
                 </small>
               </Label>
-            </PreviewForm>
+            </SettingsForm>
           </Panel>
         </div>
       )}

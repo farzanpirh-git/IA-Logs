@@ -16,6 +16,7 @@ export interface SessionResponse {
   account: Account;
   csrfToken: string;
   expiresAt: UtcDateTime;
+  accessToken?: string;
 }
 
 export interface UpdateAccountRequest {

@@ -6,7 +6,13 @@ import {
   getAlertDigests,
   getIncident,
   getIncidents,
+  resolveIncident,
 } from "@/services/alerts.service";
+import {
+  MutationButton,
+  MutationFeedback,
+  useMutation,
+} from "../MutationState";
 import type { AlertDigest, Incident } from "@/types/alerts.dto";
 import { utc } from "../dashboard/report";
 import { PageControls, ReadState, useRead } from "../ReadState";
@@ -69,7 +75,14 @@ function Digest({
   );
 }
 
-function IssueDetail({ issue }: { issue: Incident }) {
+function IssueDetail({
+  issue,
+  onResolved,
+}: {
+  issue: Incident;
+  onResolved: (issue: Incident) => void;
+}) {
+  const write = useMutation();
   const resolved = issue.status === "resolved";
   return (
     <section className={card + " " + pad}>
@@ -128,7 +141,24 @@ function IssueDetail({ issue }: { issue: Incident }) {
             </p>
           </div>
         ) : (
-          <form className={stack} onSubmit={(event) => event.preventDefault()}>
+          <form
+            className={stack}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const resolution = String(
+                new FormData(event.currentTarget).get("notes") ?? "",
+              );
+              void write.run(async () => {
+                onResolved(
+                  await resolveIncident(issue.id, {
+                    status: "resolved",
+                    resolution,
+                  }),
+                );
+                return "Incident marked resolved.";
+              });
+            }}
+          >
             <Label title="Cause and resolution">
               <textarea
                 className={field}
@@ -138,11 +168,12 @@ function IssueDetail({ issue }: { issue: Incident }) {
                 placeholder="What caused the issue? What fixed it?"
               />
             </Label>
-            <button className={button} disabled>
+            <MutationButton secondary pending={write.pending}>
               Mark resolved
-            </button>
+            </MutationButton>
           </form>
         )}
+        <MutationFeedback {...write} />
       </div>
     </section>
   );
@@ -152,6 +183,7 @@ export default function IssueHistory() {
   const [digestPage, setDigestPage] = useState(1);
   const [incidentPage, setIncidentPage] = useState(1);
   const [selected, setSelected] = useState<string>();
+  const [overrides, setOverrides] = useState<Record<string, Incident>>({});
   const digests = useRead(String(digestPage), () =>
     getAlertDigests({ page: digestPage, pageSize: 10 }),
   );
@@ -161,7 +193,8 @@ export default function IssueHistory() {
   const listed = incidents.data?.items.find((issue) => issue.id === selected);
   const detailId = selected && !listed ? selected : null;
   const detail = useRead(detailId, () => getIncident(detailId!));
-  const issue = selected ? (listed ?? detail.data) : incidents.data?.items[0];
+  const current = selected ? (listed ?? detail.data) : incidents.data?.items[0];
+  const issue = current ? (overrides[current.id] ?? current) : undefined;
 
   return (
     <div className={stack}>
@@ -181,7 +214,13 @@ export default function IssueHistory() {
         )}
       </Panel>
       {issue ? (
-        <IssueDetail key={issue.id} issue={issue} />
+        <IssueDetail
+          key={issue.id}
+          issue={issue}
+          onResolved={(updated) =>
+            setOverrides((current) => ({ ...current, [updated.id]: updated }))
+          }
+        />
       ) : detailId ? (
         <ReadState label="incident" {...detail} />
       ) : !incidents.data ? (

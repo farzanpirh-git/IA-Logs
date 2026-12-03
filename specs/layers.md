@@ -54,6 +54,32 @@ Existing clients and storage are unaffected. All reads use the authenticated ses
 | `/alerts/digests`, `/incidents`, `/incidents/{id}` | List accepts page parameters → paginated AlertDigest or Incident records. Incident detail takes its ID → Incident. |
 | `/chat/threads`, `/chat/threads/{id}` | List accepts paging and optional incident ID or comma-separated template IDs → paginated ChatThreadSummary records, including incident status and resolution when linked. Detail takes its ID → ChatThreadResponse. |
 
+### Stage 2C action routes
+
+All paths are under `/api/v1`. The default live flow uses the HttpOnly session cookie and `X-CSRF-Token` on writes after login. An optional access token is held in browser memory and sent as Bearer when supplied by the API. Cookie sessions are restored with `GET /auth/session`. Mock credentials are `sre-admin` / `demo-password`, separate from the Compose bootstrap account. Mock sessions expire after eight hours. Credential updates refresh the current session and invalidate other sessions. Mock storage persists settings, rules, recipients, incidents and conversations in the browser, while log fixtures and captured digest history continue to represent worker-owned records.
+
+| Method and path | Request → response and effects |
+|---|---|
+| POST `/auth/login` | LoginRequest → SessionResponse and session cookie. Invalid credentials return 401. |
+| GET `/auth/session` | SessionResponse, or 401 when signed out or expired. |
+| POST `/auth/logout` | No body → 204. Invalidate the session and clear the cookie. |
+| PATCH `/account` | UpdateAccountRequest → refreshed SessionResponse. Require the current password and at least one change. Mock replacement passwords use at least eight characters. |
+| PUT `/settings/retention` | UpdateRetentionSettingsRequest → RetentionSettings. Accept positive whole days or null. Apply retention independently of form submission. |
+| PUT `/settings/email` | UpdateEmailSettingsRequest → EmailSettings. Require SES region and a valid sender email. |
+| PUT `/settings/chat-endpoint` | UpdateChatEndpointRequest → endpoint settings after matching the deployment allowlist. |
+| POST `/settings/chat-endpoint/test` | UpdateChatEndpointRequest → ChatEndpointTestResponse. Validate before testing. Simulate the approved endpoint in mock mode without outbound traffic. |
+| PUT `/settings/chat-prompt` | UpdateChatPromptRequest → ChatPrompt. Save a new version only when instructions change. Empty instructions are valid. |
+| PUT `/settings/scoring-questions` | UpdateScoringQuestionsRequest → ScoringQuestions. Require at least one nonblank question and version only changes. |
+| PUT `/alerts/rules/{templateId}` | UpdateAlertRuleRequest → AlertRule. Default clears the override. Always eligible requires positive integer threshold and window. |
+| POST `/alerts/rules/{templateId}/preview` | UpdateAlertRuleRequest → AlertRulePreviewResponse. Report peak and eligibility per cluster and namespace without sending or changing records. |
+| POST `/alerts/recipients` | CreateAlertRecipientRequest → AlertRecipient. Conflicting addresses return 409, case-insensitively. |
+| DELETE `/alerts/recipients/{id}` | 204, including retries for an already removed ID. Keep digest snapshots. |
+| PATCH `/incidents/{id}` | UpdateIncidentRequest → Incident. Require resolution text. An already resolved incident returns 409. |
+| POST `/chat/threads` | CreateChatThreadRequest → ChatThreadResponse. Validate scope, associate the current account, and snapshot the active prompt. |
+| POST `/chat/threads/{id}/messages` | CreateChatMessageRequest → ChatTurnResponse. Accept 1–500 trimmed characters. Successful turns append both messages. Failed turns leave prior messages available and can be retried. |
+
+For protected mutations, expired sessions return 401, CSRF failures return 403, unknown identifiers return 404, and invalid inputs return 422 through the common error DTO. The mock session supplies the same auth boundary locally. Preview, connection test, and chat simulation use local fixtures in mock mode.
+
 ## Decisions to close for the affected slice
 
 - Inspect the actual downloaded archive before fixing manifest field names, Parquet types, recognized Apache/MySQL timestamp formats, or the local mapping to stable object locations. Capture a minimal sanitized fixture preserving the real shape.

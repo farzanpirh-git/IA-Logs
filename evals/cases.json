@@ -1,5 +1,12 @@
 [
   {
+    "id": "WEB-04",
+    "owner": "apps/web",
+    "setup": "Fresh browser mock storage, the demo account, and Stage 2C frontend.",
+    "input": "Reject an incorrect login, then sign in. Save settings, preview and save an alert rule, add a recipient and reject its case-insensitive duplicate, cancel and then confirm removal, resolve an incident, and send a scoped chat message. Reload between changes. Rotate the password, sign out, reject the old password, and sign in again. Reset the mock store.",
+    "expected": "Successful sign-in opens the workspace in the same tab without a reload. Pending and error feedback appears without duplicate writes. Saved settings, recipient and policy changes, resolved incident details, and conversation turns persist across reloads. Preview sends no alert. Sign-out protects the workspace immediately, and reset restores the demo defaults."
+  },
+  {
     "id": "WEB-03",
     "owner": "apps/web",
     "setup": "Stage 2B mock fixtures and an HTTP fetch double.",

@@ -1,4 +1,5 @@
 import type { ApiErrorResponse, ApiFieldError } from "../types/common.dto";
+import { clearSessionIfCurrent, currentSession } from "./auth";
 import { config } from "./config";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -84,7 +85,8 @@ async function normalizeError(response: Response): Promise<ApiError> {
 export function createHttpClient({
   baseUrl = config.apiUrl,
   fetcher = fetch,
-  getAccessToken,
+  getAccessToken = () =>
+    config.useMocks ? null : (currentSession()?.accessToken ?? null),
 }: HttpClientOptions = {}) {
   function request(
     path: string,
@@ -119,7 +121,11 @@ export function createHttpClient({
       throw new TypeError("GET requests do not accept a JSON body.");
     }
 
+    const session = config.useMocks ? null : currentSession();
     const headers = new Headers(options.headers);
+    if (method !== "GET" && session && !headers.has("X-CSRF-Token")) {
+      headers.set("X-CSRF-Token", session.csrfToken);
+    }
     if (!headers.has("Accept")) headers.set("Accept", "application/json");
     if (body !== undefined) headers.set("Content-Type", "application/json");
     const token = await getAccessToken?.();
@@ -150,7 +156,11 @@ export function createHttpClient({
       });
     }
 
-    if (!response.ok) throw await normalizeError(response);
+    if (!response.ok) {
+      if (!config.useMocks && response.status === 401 && session)
+        clearSessionIfCurrent(session);
+      throw await normalizeError(response);
+    }
     if (responseType === "empty") return;
     try {
       return (await response.json()) as T;
@@ -174,7 +184,39 @@ export function createHttpClient({
     });
   }
 
-  return { get, request };
+  function write<T>(
+    method: "POST" | "PUT" | "PATCH",
+    path: string,
+    body?: object,
+  ): Promise<T> {
+    return request<T>(path, {
+      method,
+      body,
+      credentials: "include",
+      cache: "no-store",
+    });
+  }
+  function remove(
+    path: string,
+    method: "POST" | "DELETE" = "DELETE",
+  ): Promise<void> {
+    return request(path, {
+      method,
+      responseType: "empty",
+      credentials: "include",
+      cache: "no-store",
+    });
+  }
+
+  return {
+    get,
+    request,
+    post: <T>(path: string, body?: object) => write<T>("POST", path, body),
+    put: <T>(path: string, body: object) => write<T>("PUT", path, body),
+    patch: <T>(path: string, body: object) => write<T>("PATCH", path, body),
+    delete: (path: string) => remove(path),
+    postEmpty: (path: string) => remove(path, "POST"),
+  };
 }
 
 export const httpClient = createHttpClient();

@@ -1,16 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import type { AlertRulesResponse } from "@/types/alerts.dto";
+import { previewAlertRule, updateAlertRule } from "@/services/alerts.service";
+import type {
+  AlertRulesResponse,
+  UpdateAlertRuleRequest,
+} from "@/types/alerts.dto";
+import {
+  MutationButton,
+  MutationFeedback,
+  useMutation,
+} from "../MutationState";
 import {
   actions,
-  button,
   field,
   item,
   Label,
   pair,
   Panel,
-  primary,
   small,
   stack,
   textButton,
@@ -30,7 +37,10 @@ export default function AlertRules({
   data: AlertRulesResponse;
   initial?: string;
 }) {
-  const { templates, defaults } = data;
+  const { defaults } = data;
+  const [templates, setTemplates] = useState(data.templates);
+  const [testing, setTesting] = useState(false);
+  const write = useMutation();
   function draftFor(id: string): Draft {
     const rule = templates.find((item) => item.template.id === id)?.rule;
     return {
@@ -56,9 +66,11 @@ export default function AlertRules({
   function edit(id: string) {
     setId(id);
     setDraft(draftFor(id));
+    write.clear();
   }
   function update(key: keyof Draft, value: string) {
     setDraft({ ...draft, [key]: value });
+    write.clear();
   }
   if (!templates.length)
     return (
@@ -69,11 +81,55 @@ export default function AlertRules({
   return (
     <Panel title="Alert rules">
       <div className={stack}>
-        <form className={stack} onSubmit={(event) => event.preventDefault()}>
+        <form
+          className={stack}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const test =
+              (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                "value",
+              ) === "test";
+            setTesting(test);
+            const payload: UpdateAlertRuleRequest =
+              draft.policy === "Always eligible"
+                ? {
+                    policy: "always_eligible",
+                    threshold: Number(draft.threshold),
+                    windowMinutes: Number(draft.window),
+                  }
+                : { policy: draft.policy === "Muted" ? "muted" : "default" };
+            void write.run(async () => {
+              if (test) {
+                const preview = await previewAlertRule(id, payload);
+                const delivery = preview.recipients.length
+                  ? " Recipients: " + preview.recipients.join(", ") + "."
+                  : "";
+                const status = preview.qualifies
+                  ? "The rule qualifies on sample logs."
+                  : "The rule did not qualify on sample logs.";
+                return (
+                  status +
+                  " Peak: " +
+                  preview.peakMatchingEvents +
+                  " matching events." +
+                  delivery
+                );
+              }
+              const rule = await updateAlertRule(id, payload);
+              setTemplates((current) =>
+                current.map((item) =>
+                  item.template.id === id ? { ...item, rule } : item,
+                ),
+              );
+              return "Alert policy saved.";
+            });
+          }}
+        >
           <Label title="Log template">
             <select
               className={field + " w-full"}
               value={id}
+              disabled={write.pending}
               onChange={(e) => edit(e.target.value)}
             >
               {templates.map(({ template, priority }) => (
@@ -87,6 +143,7 @@ export default function AlertRules({
             <select
               className={field}
               value={draft.policy}
+              disabled={write.pending}
               onChange={(e) => update("policy", e.target.value)}
             >
               <option>Default</option>
@@ -109,6 +166,7 @@ export default function AlertRules({
                   type="number"
                   min="1"
                   value={draft.threshold}
+                  disabled={write.pending}
                   onChange={(e) => update("threshold", e.target.value)}
                   required
                 />
@@ -119,6 +177,7 @@ export default function AlertRules({
                   type="number"
                   min="1"
                   value={draft.window}
+                  disabled={write.pending}
                   onChange={(e) => update("window", e.target.value)}
                   required
                 />
@@ -126,19 +185,34 @@ export default function AlertRules({
             </div>
           )}
           <div className={actions}>
-            <button className={primary} disabled>
+            <MutationButton
+              type="submit"
+              pending={write.pending && !testing}
+              disabled={write.pending}
+            >
               Save policy
-            </button>
-            <button className={button} type="button" disabled>
+            </MutationButton>
+            <MutationButton
+              type="submit"
+              value="test"
+              secondary
+              pending={write.pending && testing}
+              disabled={write.pending}
+            >
               Test with sample logs
-            </button>
+            </MutationButton>
           </div>
+          <MutationFeedback {...write} />
         </form>
         {templates
           .filter(({ rule }) => rule.policy !== "default")
           .map(({ template, rule }) => (
             <article key={template.id} className={item}>
-              <button className={textButton} onClick={() => edit(template.id)}>
+              <button
+                className={textButton}
+                disabled={write.pending}
+                onClick={() => edit(template.id)}
+              >
                 {template.normalizedPattern}
               </button>
               <p className={small}>
