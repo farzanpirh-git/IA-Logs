@@ -105,7 +105,10 @@ export function createHttpClient({
       responseType?: "json" | "empty";
     } = {},
   ): Promise<T | void> {
-    const base = new URL(baseUrl.replace(/\/+$/, "") + "/");
+    const base = new URL(
+      baseUrl.replace(/\/+$/, "") + "/",
+      typeof window === "undefined" ? undefined : window.location.origin,
+    );
     const url = new URL(path.replace(/^\/+/, ""), base);
     if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) {
       throw new TypeError(
@@ -159,7 +162,19 @@ export function createHttpClient({
     }
   }
 
-  return { request };
+  function get<T>(
+    path: string,
+    options?: Omit<RequestOptions, "method" | "body">,
+  ): Promise<T> {
+    return request<T>(path, {
+      credentials: "include",
+      cache: "no-store",
+      ...options,
+      method: "GET",
+    });
+  }
+
+  return { get, request };
 }
 
 export const httpClient = createHttpClient();

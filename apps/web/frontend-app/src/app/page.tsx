@@ -1,10 +1,12 @@
-import DashboardPreview from "@/components/dashboard/DashboardPreview";
-import { initialScope } from "@/components/dashboard/report";
+import Dashboard from "@/components/dashboard/Dashboard";
+import { defaultReportRange } from "@/services/logs.service";
+import { reportForm } from "@/components/dashboard/report";
 import { PageTitle } from "@/components/ui";
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const query = await searchParams;
-  const scope = { ...initialScope };
+  const defaults = reportForm(defaultReportRange());
+  const scope = { ...defaults };
   for (const key of Object.keys(scope) as (keyof typeof scope)[]) {
     const value = query[key];
     if (typeof value === "string") scope[key] = value;
@@ -12,11 +14,15 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   return (
     <>
       <PageTitle title="Log overview">
-        Sample data through 27 Nov 2026 at 10:00 UTC.
+        Filter and investigate Kubernetes log patterns.
       </PageTitle>
-      <DashboardPreview
-        scope={scope}
-        detail={typeof query.pattern === "string" ? query.pattern : undefined}
+      <Dashboard
+        key={JSON.stringify(query)}
+        defaults={defaults}
+        initialFilters={scope}
+        initialDetail={
+          typeof query.pattern === "string" ? query.pattern : undefined
+        }
       />
     </>
   );

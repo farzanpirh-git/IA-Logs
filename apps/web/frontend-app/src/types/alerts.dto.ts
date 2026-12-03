@@ -1,5 +1,5 @@
 import type { EntityId, UtcDateTime } from "./common.dto";
-import type { Priority } from "./logs.dto";
+import type { LogTemplate, Priority } from "./logs.dto";
 
 export type AlertPolicy =
   | { policy: "default" }
@@ -13,6 +13,11 @@ export interface DefaultAlertRule {
   priority: "P1";
   threshold: number;
   windowMinutes: number;
+}
+
+export interface AlertRulesResponse {
+  defaults: DefaultAlertRule;
+  templates: { template: LogTemplate; priority: Priority; rule: AlertRule }[];
 }
 
 export interface AlertRulePreviewResponse {

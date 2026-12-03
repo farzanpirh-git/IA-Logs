@@ -1,5 +1,6 @@
 import { card, pad, heading, small, sectionHead } from "../ui";
-import { utc, type Group } from "./report";
+import { utc } from "./report";
+import type { DashboardResponse } from "@/types/logs.dto";
 
 const ranks = ["P1", "P2", "P3", "P4"] as const;
 const fills = ["fill-p1", "fill-p2", "fill-p3", "fill-p4"];
@@ -26,29 +27,19 @@ function Legend() {
   );
 }
 export default function VolumeChart({
-  groups,
-  from,
-  to,
+  report,
 }: {
-  groups: Group[];
-  from: number;
-  to: number;
+  report?: DashboardResponse;
 }) {
-  const minutes = (to - from) / 60000;
-  const step =
-    [1, 5, 15, 30, 60, 180, 360, 720, 1440, 4320, 10080, 43200].find(
-      (value) => value >= minutes / 24,
-    ) ?? Math.ceil(minutes / 24 / 1440) * 1440;
-  const bins = Array.from(
-    { length: minutes > 0 ? Math.ceil(minutes / step) : 0 },
-    () => [0, 0, 0, 0],
-  );
-  for (const { pattern, events } of groups) {
-    for (const event of events)
-      bins[Math.floor((event.time - from) / (step * 60000))][
-        ranks.indexOf(pattern.priority)
-      ]++;
-  }
+  const minutes = report
+    ? (Date.parse(report.scope.to) - Date.parse(report.scope.from)) / 60000
+    : 0;
+  const step = (report?.intervalSeconds ?? 60) / 60;
+  const times = report?.buckets.map((bucket) => utc(bucket.startAt)) ?? [];
+  const bins =
+    report?.buckets.map((bucket) =>
+      ranks.map((priority) => bucket.counts[priority]),
+    ) ?? [];
   const max = Math.max(
     4,
     ...bins.map((bin) => Math.ceil(bin.reduce((a, b) => a + b, 0) / 20) * 20),
@@ -80,12 +71,7 @@ export default function VolumeChart({
           aria-label={
             "Matching events by priority, UTC. " +
             bins
-              .map(
-                (bin, i) =>
-                  utc(from + i * step * 60000) +
-                  " " +
-                  bin.reduce((a, b) => a + b, 0),
-              )
+              .map((bin, i) => times[i] + " " + bin.reduce((a, b) => a + b, 0))
               .join(", ")
           }
           className="@container mt-3.5 grid h-[154px] grid-cols-[38px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] text-xs text-muted"
@@ -97,7 +83,7 @@ export default function VolumeChart({
           </div>
           <div className="mb-[18px] flex items-end justify-around border-b border-line bg-[repeating-linear-gradient(to_top,#e7eef7_0_1px,transparent_1px_25%)]">
             {bins.map((bin, index) => {
-              const time = utc(from + index * step * 60000);
+              const time = times[index];
               return (
                 <div
                   key={index}

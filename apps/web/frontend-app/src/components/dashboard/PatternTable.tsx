@@ -9,18 +9,19 @@ import {
   small,
   textButton,
 } from "../ui";
-import { utc, type Group } from "./report";
+import { utc } from "./report";
+import type { RankedLogRow } from "@/types/logs.dto";
 
 export default function PatternTable({
-  groups,
-  minutes,
+  rows,
+  valid,
   selected,
   select,
   inspect,
   chatHref,
 }: {
-  groups: Group[];
-  minutes: number;
+  rows: RankedLogRow[];
+  valid: boolean;
   selected: string[];
   select: (id: string) => void;
   inspect: (id: string) => void;
@@ -66,45 +67,52 @@ export default function PatternTable({
             </tr>
           </thead>
           <tbody className="[&_tr:last-child_td]:border-b-0 [&_tr:hover]:bg-[#f8faff]">
-            {groups.map(({ pattern, events }) => (
-              <tr key={pattern.id}>
-                <td>
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-brand"
-                    aria-label={"Select " + pattern.message}
-                    checked={selected.includes(pattern.id)}
-                    onChange={() => select(pattern.id)}
-                  />
-                </td>
-                <td>
-                  <PriorityBadge level={pattern.priority} />
-                </td>
-                <td className="max-w-[360px] whitespace-normal">
-                  <button
-                    className={textButton}
-                    onClick={() => inspect(pattern.id)}
-                  >
-                    {pattern.message}
-                  </button>
-                </td>
-                <td>{pattern.service}</td>
-                <td className="font-mono">{utc(events[0].time)}</td>
-                <td className="font-mono">
-                  {utc(events[events.length - 1].time)}
-                </td>
-                <td>{events.length}</td>
-                <td>
-                  {events.length / minutes < 0.05
-                    ? "<0.1"
-                    : (events.length / minutes).toFixed(1)}
-                </td>
-              </tr>
-            ))}
-            {!groups.length && (
+            {rows.map(
+              ({
+                template: pattern,
+                priority,
+                firstObservedAt,
+                lastObservedAt,
+                eventCount,
+                eventsPerMinute,
+              }) => (
+                <tr key={pattern.id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-brand"
+                      aria-label={"Select " + pattern.normalizedPattern}
+                      checked={selected.includes(pattern.id)}
+                      onChange={() => select(pattern.id)}
+                    />
+                  </td>
+                  <td>
+                    <PriorityBadge level={priority} />
+                  </td>
+                  <td className="max-w-[360px] whitespace-normal">
+                    <button
+                      className={textButton}
+                      onClick={() => inspect(pattern.id)}
+                    >
+                      {pattern.normalizedPattern}
+                    </button>
+                  </td>
+                  <td>{pattern.service}</td>
+                  <td className="font-mono">{utc(firstObservedAt)}</td>
+                  <td className="font-mono">{utc(lastObservedAt)}</td>
+                  <td>{eventCount}</td>
+                  <td>
+                    {eventsPerMinute < 0.05
+                      ? "<0.1"
+                      : eventsPerMinute.toFixed(1)}
+                  </td>
+                </tr>
+              ),
+            )}
+            {!rows.length && (
               <tr>
                 <td colSpan={8} className="text-muted">
-                  {minutes > 0
+                  {valid
                     ? "No events match the current filters."
                     : "Select a valid time range."}
                 </td>

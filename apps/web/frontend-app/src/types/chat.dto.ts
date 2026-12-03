@@ -1,6 +1,7 @@
-import type { EntityId, UtcDateTime } from "./common.dto";
+import type { EntityId, PageRequest, UtcDateTime } from "./common.dto";
 import type { ReportScope } from "./logs.dto";
 import type { ChatPrompt } from "./settings.dto";
+import type { Incident } from "./alerts.dto";
 
 export type InvestigationScope =
   | { kind: "dashboard"; report: ReportScope; templateIds: EntityId[] }
@@ -16,6 +17,15 @@ export interface ChatThread {
   scope: InvestigationScope;
   prompt: ChatPrompt;
   createdAt: UtcDateTime;
+}
+
+export interface ChatThreadListRequest extends PageRequest {
+  incidentId?: EntityId;
+  templateIds?: EntityId[];
+}
+
+export interface ChatThreadSummary extends ChatThread {
+  incident: Pick<Incident, "id" | "status" | "rootCause" | "resolution"> | null;
 }
 
 export type ChatRole = "user" | "assistant";

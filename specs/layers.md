@@ -41,6 +41,19 @@ Use the [TypeScript DTOs](../apps/web/frontend-app/src/types/) as the HTTP contr
 
 The Stage 2A client reads its base URL and mock flag from public environment variables. It returns typed JSON or an explicitly requested empty response and exposes HTTP status, error code, and message for failures. The client accepts per-request headers for CSRF and an optional bearer token provider. Mutations are sent once per call.
 
+### Stage 2B GET routes
+
+Existing clients and storage are unaffected. All reads use the authenticated session and have no write side effects. HTTP 422 validates query input, HTTP 404 covers missing or inaccessible detail IDs, and other HTTP failures use the standard error shape. The web layer displays pending, empty, and retry states. Mock mode mirrors these contracts with local fixtures.
+
+| GET path under `/api/v1` | Query and result |
+|---|---|
+| `/dashboard` | Report scope and page parameters → DashboardResponse. Totals and buckets cover the full filtered scope. Source options narrow in cluster, namespace, node, pod, container order. |
+| `/templates/{id}` | Same scope and page parameters → LogDetailResponse. Known templates outside the scope return an empty event page and a null ranked row. |
+| `/account`, `/settings` | No query → Account and SettingsResponse. |
+| `/alerts/rules`, `/alerts/recipients` | No query → AlertRulesResponse and AlertRecipient array. Rule choices include their template and current priority. |
+| `/alerts/digests`, `/incidents`, `/incidents/{id}` | List accepts page parameters → paginated AlertDigest or Incident records. Incident detail takes its ID → Incident. |
+| `/chat/threads`, `/chat/threads/{id}` | List accepts paging and optional incident ID or comma-separated template IDs → paginated ChatThreadSummary records, including incident status and resolution when linked. Detail takes its ID → ChatThreadResponse. |
+
 ## Decisions to close for the affected slice
 
 - Inspect the actual downloaded archive before fixing manifest field names, Parquet types, recognized Apache/MySQL timestamp formats, or the local mapping to stable object locations. Capture a minimal sanitized fixture preserving the real shape.

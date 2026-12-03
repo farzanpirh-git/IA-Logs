@@ -1,7 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useState, type ReactNode } from "react";
+import { getIncident } from "@/services/alerts.service";
+import { getChatThread, getChatThreads } from "@/services/chat.service";
+import { getSettings } from "@/services/settings.service";
+import type { ChatThreadResponse } from "@/types/chat.dto";
+import { PageControls, ReadState, useRead } from "../ReadState";
 import {
   actions,
   button,
@@ -19,15 +24,9 @@ import {
   stack,
   textButton,
 } from "../ui";
-import { initialScope, type Scope } from "../dashboard/report";
+import { reportForm, utc, type Scope } from "../dashboard/report";
 
-function Bubble({
-  user,
-  children,
-}: {
-  user?: boolean;
-  children: React.ReactNode;
-}) {
+function Bubble({ user, children }: { user?: boolean; children: ReactNode }) {
   return (
     <div
       className={
@@ -35,85 +34,144 @@ function Bubble({
         (user ? "self-end bg-[#e7edff]" : "bg-[#eff4fc]")
       }
     >
-      <strong>{user ? "You" : "Local LLM · Demo"}</strong>
+      <strong>{user ? "You" : "Assistant"}</strong>
       <div>{children}</div>
     </div>
   );
 }
 
-export default function InvestigationChat({
+function ThreadMessages({
+  data,
   query,
 }: {
-  query: Partial<Scope> & { patterns?: string; issue?: string };
+  data: ChatThreadResponse;
+  query: Partial<Scope>;
 }) {
-  const [ids, setIds] = useState(
-    query.patterns?.split(",").filter(Boolean) ?? [],
-  );
-  const [issue, setIssue] = useState(query.issue ?? "");
-  const [history, setHistory] = useState("");
-  const [messages, setMessages] = useState<string[]>([]);
-  const [draft, setDraft] = useState("");
-  const transcript = useRef<HTMLDivElement>(null);
-  const { from, to, service, cluster, namespace, node, pod, container } = {
-    ...initialScope,
-    ...query,
-  };
-  const scope = issue
-    ? issue + " · payment-api"
-    : [
-        ids.length ? ids.length + " selected pattern(s)" : "Dashboard scope",
-        service || "All services",
-        cluster,
-        namespace,
-        node,
-        pod,
-        container,
-        from.replace("T", " ") + " to " + to.replace("T", " ") + " UTC",
-      ]
-        .filter(Boolean)
-        .join(" · ");
-  function reset() {
-    setDraft("");
-    setMessages([]);
-    setHistory("");
-  }
-  function openHistory(id: string) {
-    reset();
-    setIds(["payments"]);
-    setIssue(id);
-    setHistory(id);
-  }
-  function send(question: string) {
-    if (!question.trim()) return;
-    setMessages([...messages, question.trim()]);
-    setDraft("");
-    requestAnimationFrame(() =>
-      transcript.current?.scrollTo({ top: transcript.current.scrollHeight }),
+  const scope = data.thread.scope;
+  const incidentId = scope.kind === "incident" ? scope.incidentId : null;
+  const incident = useRead(incidentId, () => getIncident(incidentId!));
+  const scopeQuery =
+    scope.kind === "dashboard"
+      ? {
+          ...reportForm(scope.report),
+          ...scope.report,
+          from: scope.report.from.slice(0, 16),
+          to: scope.report.to.slice(0, 16),
+          rate: String(scope.report.minEventsPerMinute ?? 0),
+          preset: "custom",
+        }
+      : incident.data
+        ? {
+            cluster: incident.data.cluster,
+            namespace: incident.data.namespace,
+            preset: "custom",
+            from: incident.data.openedAt.slice(0, 16),
+            to: new Date(
+              Math.floor(Date.parse(incident.data.lastSeenAt) / 60000) * 60000 +
+                60000,
+            )
+              .toISOString()
+              .slice(0, 16),
+          }
+        : query;
+  if (!data.messages.length)
+    return (
+      <p className="text-muted">There are no messages in this investigation.</p>
     );
+  return data.messages.map((message) => (
+    <Bubble key={message.id} user={message.role === "user"}>
+      {message.content}
+      {message.evidence.length > 0 && incidentId && !incident.data ? (
+        <ReadState label="evidence scope" {...incident} />
+      ) : (
+        message.evidence.map((evidence) => (
+          <div key={evidence.eventId}>
+            <Link
+              className={textButton}
+              href={{
+                pathname: "/",
+                query: { ...scopeQuery, pattern: evidence.templateId },
+              }}
+            >
+              Inspect evidence
+            </Link>
+          </div>
+        ))
+      )}
+    </Bubble>
+  ));
+}
+
+export default function InvestigationChat({
+  query,
+  defaults,
+}: {
+  query: Partial<Scope> & { patterns?: string; issue?: string };
+  defaults: Scope;
+}) {
+  const [cleared, setCleared] = useState(false);
+  const [threadId, setThreadId] = useState<string>();
+  const [page, setPage] = useState(1);
+  const [draft, setDraft] = useState("");
+  const templateIds = cleared
+    ? []
+    : (query.patterns?.split(",").filter(Boolean) ?? []);
+  const incidentId = cleared ? undefined : query.issue;
+  const list = useRead(JSON.stringify([page, incidentId, templateIds]), () =>
+    getChatThreads({
+      page,
+      pageSize: 10,
+      incidentId,
+      templateIds: templateIds.length > 0 ? templateIds : undefined,
+    }),
+  );
+  const thread = useRead(threadId ?? null, () => getChatThread(threadId!));
+  const settings = useRead(threadId ? null : "chat-prompt", getSettings);
+  const scope = { ...defaults, ...query };
+  const prompt = threadId
+    ? thread.data?.thread.prompt
+    : settings.data?.chatPrompt;
+  const scopeLabel =
+    thread.data?.thread.title ||
+    incidentId ||
+    [
+      templateIds.length
+        ? templateIds.length + " selected pattern(s)"
+        : "Dashboard scope",
+      scope.service || "All services",
+      scope.cluster,
+      scope.namespace,
+      scope.node,
+      scope.pod,
+      scope.container,
+      utc(scope.from) + " to " + utc(scope.to) + " UTC",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+  function reset() {
+    setThreadId(undefined);
+    setDraft("");
   }
-  const showHistory = !ids.length || ids.includes("payments");
-  const evidence = {
-    pathname: "/",
-    query: { ...query, pattern: ids[0] ?? "payments" },
-  };
+
   return (
     <div className={columns}>
       <section className={card + " " + pad}>
         <header className={sectionHead}>
           <h2 className={heading}>Local LLM</h2>
           <span className={pill + " bg-[#e9effa] text-[#375172]"}>
-            Simulated responses
+            Read-only
           </span>
         </header>
         <div className={actions + " mt-[7px] mb-3"}>
-          <small className={small}>{scope}</small>
-          {(ids.length > 0 || issue) && (
+          <small className={small}>{scopeLabel}</small>
+          {(templateIds.length > 0 || incidentId) && (
             <button
               className={button}
               onClick={() => {
                 reset();
-                setIds([]);
-                setIssue("");
+                setPage(1);
+                setCleared(true);
               }}
             >
               Clear selection
@@ -124,122 +182,103 @@ export default function InvestigationChat({
           </button>
         </div>
         <div
-          ref={transcript}
           aria-live="polite"
           className="flex max-h-[390px] min-h-[225px] flex-col gap-3 overflow-auto px-px pt-[3px] pb-2"
         >
-          {!history && !messages.length && (
-            <Bubble>
-              Ask a question about the logs. I can summarize the sample evidence
-              or suggest what to check next.
-            </Bubble>
+          {threadId ? (
+            thread.data ? (
+              <ThreadMessages data={thread.data} query={query} />
+            ) : (
+              <ReadState label="investigation" {...thread} />
+            )
+          ) : (
+            <p className="text-muted">
+              Select an investigation to read its messages.
+            </p>
           )}
-          {history && (
-            <>
-              <Bubble user>
-                {history === "INC-1042"
-                  ? "When did the replica outage begin?"
-                  : "Why did the previous rollout fail?"}
-              </Bubble>
-              <Bubble>
-                {history === "INC-1042"
-                  ? "The sample first records unavailable payment replicas shortly after 09:25 UTC. Check rollout and readiness events around that time."
-                  : "The previous issue was traced to a readiness probe targeting the wrong port. The on-call engineer restored the earlier configuration and verified replica readiness."}
-                <div>
-                  <Link className={textButton} href={evidence}>
-                    Inspect evidence
-                  </Link>
-                </div>
-              </Bubble>
-            </>
-          )}
-          {messages.map((question, index) => (
-            <div className="contents" key={index}>
-              <Bubble user>{question}</Bubble>
-              <Bubble>
-                Review the service timeline, compare the first failure with
-                recent changes, and check dependency health. The sample evidence
-                leaves the cause uncertain.
-                {ids.length > 0 && (
-                  <div>
-                    <Link className={textButton} href={evidence}>
-                      Inspect evidence
-                    </Link>
-                  </div>
-                )}
-              </Bubble>
-            </div>
-          ))}
         </div>
         <details className={item + " mt-[7px] mb-3"}>
           <summary>Instructions for this chat</summary>
-          <p className="mt-[5px] whitespace-pre-wrap">
-            Link to relevant logs, state what is uncertain, and suggest the
-            first three checks.
-          </p>
+          {prompt ? (
+            <p className="mt-[5px] whitespace-pre-wrap">
+              {prompt.instructions}
+            </p>
+          ) : threadId ? null : settings.data ? (
+            <p className="text-muted">No default instructions configured.</p>
+          ) : (
+            <ReadState label="chat instructions" {...settings} />
+          )}
         </details>
         <button
           className={button}
-          onClick={() => send("What should I check first?")}
+          onClick={() => setDraft("What should I check first?")}
         >
           Suggest the first checks
         </button>
         <form
           className="mt-2.5 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send(draft);
-          }}
+          onSubmit={(event) => event.preventDefault()}
         >
           <input
             className={field + " flex-1"}
             aria-label="Message"
             placeholder="Ask about the logs…"
             maxLength={500}
-            required
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(event) => setDraft(event.target.value)}
           />
-          <button className={primary}>Send</button>
+          <button className={primary} disabled>
+            Send
+          </button>
         </form>
       </section>
       <aside className={stack}>
         <Panel title="Related chat history">
-          <div className={stack}>
-            {showHistory ? (
-              <>
-                <article className={item}>
-                  <small className={small}>INC-1042 · Open</small>
-                  <br />
+          {list.data ? (
+            <div className={stack}>
+              {list.data.items.map((itemData) => (
+                <article key={itemData.id} className={item}>
+                  {itemData.incident && (
+                    <>
+                      <small className={small + " capitalize"}>
+                        {itemData.incident.id} · {itemData.incident.status}
+                      </small>
+                      <br />
+                    </>
+                  )}
                   <button
                     className={textButton}
-                    onClick={() => openHistory("INC-1042")}
+                    onClick={() => {
+                      setThreadId(itemData.id);
+                      setDraft("");
+                    }}
                   >
-                    Initial outage triage
+                    {itemData.title}
                   </button>
+                  {itemData.incident?.resolution && (
+                    <p className="mt-[5px]">
+                      <small className={small}>
+                        {[
+                          itemData.incident.rootCause,
+                          itemData.incident.resolution,
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                      </small>
+                    </p>
+                  )}
                 </article>
-                <article className={item}>
-                  <small className={small}>INC-1031 · Resolved</small>
-                  <br />
-                  <button
-                    className={textButton}
-                    onClick={() => openHistory("INC-1031")}
-                  >
-                    Readiness probe investigation
-                  </button>
-                  <p className="mt-[5px]">
-                    <small className={small}>
-                      A readiness probe targeted the wrong port. The on-call
-                      engineer restored the previous configuration and verified
-                      the replicas returned to Ready.
-                    </small>
-                  </p>
-                </article>
-              </>
-            ) : (
-              <p className="text-muted">No related chat in this sample.</p>
-            )}
-          </div>
+              ))}
+              {!list.data.items.length && (
+                <p className="text-muted">
+                  No investigations match this scope.
+                </p>
+              )}
+              <PageControls {...list.data} change={setPage} />
+            </div>
+          ) : (
+            <ReadState label="chat history" {...list} />
+          )}
         </Panel>
         <div>
           <Link className={button} href="/settings#llm-base-url">

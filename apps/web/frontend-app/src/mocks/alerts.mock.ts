@@ -31,7 +31,7 @@ export const incidentsMock: Incident[] = [
     cluster: "eks-production",
     namespace: "commerce",
     status: "open",
-    openedAt: "2026-11-27T09:41:00Z",
+    openedAt: "2026-11-27T09:26:00Z",
     lastSeenAt: "2026-11-27T09:58:45Z",
     resolvedAt: null,
     resolvedBy: null,

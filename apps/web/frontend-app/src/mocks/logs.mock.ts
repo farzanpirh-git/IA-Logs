@@ -215,6 +215,7 @@ export const logDetailsMock: LogDetailResponse[] = rankedRows.map(
     const events = hourlyGroups[index].slice(0, 25);
     const assessmentIds = new Set(events.map((event) => event.assessmentId));
     return {
+      template: row.template,
       row,
       assessments: logAssessmentsMock.filter(({ id }) => assessmentIds.has(id)),
       events: { items: events, page: 1, pageSize: 25, total: row.eventCount },

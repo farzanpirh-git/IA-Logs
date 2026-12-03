@@ -3,6 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
+  getAlertDigests,
+  getIncident,
+  getIncidents,
+} from "@/services/alerts.service";
+import type { AlertDigest, Incident } from "@/types/alerts.dto";
+import { utc } from "../dashboard/report";
+import { PageControls, ReadState, useRead } from "../ReadState";
+import {
   actions,
   button,
   card,
@@ -21,129 +29,195 @@ import {
   textButton,
 } from "../ui";
 
-function Email({
-  issue,
-  time,
-  recipients,
+const statusStyles = {
+  sent: "bg-[#e1f4ed] text-[#1f654f]",
+  pending: "bg-[#e9effa] text-[#375172]",
+  failed: "bg-[#fce9ee] text-[#8b2a46]",
+};
+
+function Digest({
+  digest,
   select,
 }: {
-  issue: string;
-  time: string;
-  recipients: string;
-  select: () => void;
+  digest: AlertDigest;
+  select: (id: string) => void;
 }) {
   return (
     <article className={item}>
       <div className={actions}>
-        <PriorityBadge level="P1" />
-        <span className={pill + " bg-[#e1f4ed] text-[#1f654f]"}>Sent</span>
+        <PriorityBadge level={digest.priority} />
+        <span className={pill + " capitalize " + statusStyles[digest.status]}>
+          {digest.status}
+        </span>
       </div>
+      {digest.incidents.map((issue) => (
+        <p key={issue.id} className="mt-[5px]">
+          <button className={textButton} onClick={() => select(issue.id)}>
+            {issue.id} · {issue.title}
+          </button>
+        </p>
+      ))}
+      <small className={small}>
+        {utc(digest.sentAt ?? digest.createdAt)} UTC
+      </small>
       <p className="mt-[5px]">
-        <button className={textButton} onClick={select}>
-          {issue}
-        </button>
-      </p>
-      <small className={small}>{time} UTC</small>
-      <p className="mt-[5px]">
-        <small className={small}>Recipients: {recipients}</small>
+        <small className={small}>
+          Recipients: {digest.recipientSnapshot.join(", ")}
+        </small>
       </p>
     </article>
   );
 }
+
+function IssueDetail({ issue }: { issue: Incident }) {
+  const resolved = issue.status === "resolved";
+  return (
+    <section className={card + " " + pad}>
+      <header className={sectionHead}>
+        <h2 className={heading}>{issue.id}</h2>
+        <span
+          className={
+            pill +
+            " capitalize " +
+            (resolved ? statusStyles.sent : statusStyles.failed)
+          }
+        >
+          {issue.status}
+        </span>
+      </header>
+      <div className={stack}>
+        <h3 className="text-base font-bold">{issue.title}</h3>
+        <div className={actions}>
+          <Link
+            className={button}
+            href={{
+              pathname: "/",
+              query: {
+                pattern: issue.templateId,
+                cluster: issue.cluster,
+                namespace: issue.namespace,
+                preset: "custom",
+                from: issue.openedAt.slice(0, 16),
+                to: new Date(
+                  Math.floor(Date.parse(issue.lastSeenAt) / 60000) * 60000 +
+                    60000,
+                )
+                  .toISOString()
+                  .slice(0, 16),
+              },
+            }}
+          >
+            View triggering logs
+          </Link>
+          <Link
+            className={primary}
+            href={{
+              pathname: "/chat",
+              query: { issue: issue.id, patterns: issue.templateId },
+            }}
+          >
+            Open issue in Chat
+          </Link>
+        </div>
+        {resolved ? (
+          <div className={item + " bg-[#f3f7fd]"}>
+            <strong>Resolution</strong>
+            <p className="mt-[5px] whitespace-pre-wrap">
+              {[issue.rootCause, issue.resolution].filter(Boolean).join(" ") ||
+                "No resolution notes."}
+            </p>
+          </div>
+        ) : (
+          <form className={stack} onSubmit={(event) => event.preventDefault()}>
+            <Label title="Cause and resolution">
+              <textarea
+                className={field}
+                rows={4}
+                name="notes"
+                required
+                placeholder="What caused the issue? What fixed it?"
+              />
+            </Label>
+            <button className={button} disabled>
+              Mark resolved
+            </button>
+          </form>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function IssueHistory() {
-  const [current, setCurrent] = useState(true);
-  const [notes, setNotes] = useState("");
-  const issue = current ? "INC-1042" : "INC-1031";
-  const resolution = current
-    ? notes
-    : "A readiness probe targeted the wrong port. The on-call engineer restored the previous configuration and verified the replicas returned to Ready.";
+  const [digestPage, setDigestPage] = useState(1);
+  const [incidentPage, setIncidentPage] = useState(1);
+  const [selected, setSelected] = useState<string>();
+  const digests = useRead(String(digestPage), () =>
+    getAlertDigests({ page: digestPage, pageSize: 10 }),
+  );
+  const incidents = useRead(String(incidentPage), () =>
+    getIncidents({ page: incidentPage, pageSize: 10 }),
+  );
+  const listed = incidents.data?.items.find((issue) => issue.id === selected);
+  const detailId = selected && !listed ? selected : null;
+  const detail = useRead(detailId, () => getIncident(detailId!));
+  const issue = selected ? (listed ?? detail.data) : incidents.data?.items[0];
+
   return (
     <div className={stack}>
       <Panel title="Alert email history">
-        <div className={stack}>
-          <Email
-            issue="INC-1042 · Payment API replica outage"
-            time="09:41:12"
-            recipients="oncall@example.test, sre-team@example.test"
-            select={() => setCurrent(true)}
-          />
-          <Email
-            issue="INC-1042 · Payment API replica outage"
-            time="09:46:12"
-            recipients="oncall@example.test, sre-team@example.test"
-            select={() => setCurrent(true)}
-          />
-          <Email
-            issue="INC-1031 · Payment API outage after rollout"
-            time="26 Nov · 14:07:30"
-            recipients="oncall@example.test"
-            select={() => setCurrent(false)}
-          />
-        </div>
-      </Panel>
-      <section className={card + " " + pad}>
-        <header className={sectionHead}>
-          <h2 className={heading}>{issue}</h2>
-          <span
-            className={
-              pill +
-              (resolution
-                ? " bg-[#e1f4ed] text-[#1f654f]"
-                : " bg-[#fce9ee] text-[#8b2a46]")
-            }
-          >
-            {resolution ? "Resolved" : "Open"}
-          </span>
-        </header>
-        <div className={stack}>
-          <h3 className="text-base font-bold">
-            {current
-              ? "Payment API replica outage"
-              : "Payment API outage after rollout"}
-          </h3>
-          <div className={actions}>
-            <Link className={button} href="/?pattern=payments">
-              View triggering logs
-            </Link>
-            <Link
-              className={primary}
-              href={{
-                pathname: "/chat",
-                query: { issue, patterns: "payments" },
-              }}
-            >
-              Open issue in Chat
-            </Link>
+        {digests.data ? (
+          <div className={stack}>
+            {digests.data.items.map((digest) => (
+              <Digest key={digest.id} digest={digest} select={setSelected} />
+            ))}
+            {!digests.data.items.length && (
+              <p className="text-muted">No alert emails yet.</p>
+            )}
+            <PageControls {...digests.data} change={setDigestPage} />
           </div>
-          {resolution ? (
-            <div className={item + " bg-[#f3f7fd]"}>
-              <strong>Resolution</strong>
-              <p className="mt-[5px] whitespace-pre-wrap">{resolution}</p>
-            </div>
-          ) : (
-            <form
-              className={stack}
-              onSubmit={(e) => {
-                e.preventDefault();
-                setNotes(
-                  String(new FormData(e.currentTarget).get("notes")).trim(),
-                );
+        ) : (
+          <ReadState label="alert emails" {...digests} />
+        )}
+      </Panel>
+      {issue ? (
+        <IssueDetail key={issue.id} issue={issue} />
+      ) : detailId ? (
+        <ReadState label="incident" {...detail} />
+      ) : !incidents.data ? (
+        <ReadState label="incidents" {...incidents} />
+      ) : (
+        <Panel title="Incidents">
+          <p className="text-muted">No incidents yet.</p>
+        </Panel>
+      )}
+      {incidents.data &&
+        (incidents.data.total > incidents.data.pageSize ||
+          incidents.data.items.some((item) => item.id !== issue?.id)) && (
+          <Panel title="Other incidents">
+            <ul className={stack}>
+              {incidents.data.items
+                .filter((item) => item.id !== issue?.id)
+                .map((item) => (
+                  <li key={item.id}>
+                    <button
+                      className={textButton}
+                      onClick={() => setSelected(item.id)}
+                    >
+                      {item.id} · {item.title}
+                    </button>
+                  </li>
+                ))}
+            </ul>
+            <PageControls
+              {...incidents.data}
+              change={(page) => {
+                setSelected(undefined);
+                setIncidentPage(page);
               }}
-            >
-              <Label title="Cause and resolution">
-                <textarea
-                  className={field}
-                  rows={4}
-                  name="notes"
-                  required
-                  placeholder="What caused the issue? What fixed it?"
-                />
-              </Label>
-              <button className={button}>Mark resolved</button>
-            </form>
-          )}
-        </div>
-      </section>
+            />
+          </Panel>
+        )}
     </div>
   );
 }

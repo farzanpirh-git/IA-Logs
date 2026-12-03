@@ -16,13 +16,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <header className="mb-[25px] flex items-center justify-between border-b border-line pb-[21px] max-[650px]:mb-4 max-[650px]:pb-3">
               <strong className="text-[.88rem]">OPERATIONS WORKSPACE</strong>
               <span className={pill + " bg-[#e9effa] text-[#375172]"}>
-                Demo · Sample data
+                Read-only workspace
               </span>
             </header>
             {children}
             <footer className="mt-[18px] text-[.83rem] text-muted">
-              Interface prototype · All log events, alerts, and incidents shown
-              here are simulated.
+              IA-Logs · SRE workspace
             </footer>
           </main>
         </div>

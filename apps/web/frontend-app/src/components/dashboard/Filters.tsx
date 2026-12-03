@@ -1,11 +1,7 @@
 import type { ReactNode } from "react";
 import { button, field } from "../ui";
-import {
-  initialScope,
-  sourceFields,
-  type LogEvent,
-  type Scope,
-} from "./report";
+import { sourceFields, type Scope } from "./report";
+import type { SourceOptions } from "@/types/logs.dto";
 
 const row = "flex flex-wrap items-end gap-2.5";
 function Filter({
@@ -34,11 +30,13 @@ export default function Filters({
   scope,
   change,
   sources,
+  defaults,
   valid,
 }: {
   scope: Scope;
   change: (scope: Scope) => void;
-  sources: LogEvent[];
+  sources?: SourceOptions;
+  defaults: Scope;
   valid: boolean;
 }) {
   function update(key: keyof Scope, value: string) {
@@ -46,12 +44,12 @@ export default function Filters({
   }
   function setPreset(preset: string) {
     if (preset === "custom") return update("preset", preset);
-    const end = Date.parse(initialScope.to + "Z");
+    const end = Date.parse(defaults.to + "Z");
     change({
       ...scope,
       preset,
       from: new Date(end - Number(preset) * 60000).toISOString().slice(0, 16),
-      to: initialScope.to,
+      to: defaults.to,
     });
   }
   return (
@@ -107,14 +105,10 @@ export default function Filters({
         </legend>
         <div className={row}>
           {sourceFields.map((key, index) => {
-            const parents = sourceFields.slice(0, index);
-            const options = new Set(
-              sources
-                .filter((source) =>
-                  parents.every((k) => !scope[k] || scope[k] === source[k]),
-                )
-                .map((source) => source[key]),
-            );
+            const options = new Set([
+              ...(sources?.[`${key}s`] ?? []),
+              scope[key],
+            ]);
             return (
               <Filter key={key} title={key[0].toUpperCase() + key.slice(1)}>
                 <select
@@ -128,9 +122,12 @@ export default function Filters({
                   }}
                 >
                   <option value="">All {key}s</option>
-                  {[...options].sort().map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
+                  {[...options]
+                    .filter(Boolean)
+                    .sort()
+                    .map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
                 </select>
               </Filter>
             );
@@ -158,9 +155,11 @@ export default function Filters({
             onChange={(e) => update("service", e.target.value)}
           >
             <option value="">All services</option>
-            <option>auth-gateway</option>
-            <option>order-service</option>
-            <option>payment-api</option>
+            {[...new Set([...(sources?.services ?? []), scope.service])]
+              .filter(Boolean)
+              .map((value) => (
+                <option key={value}>{value}</option>
+              ))}
           </select>
         </Filter>
         <Filter title="Events / min">
@@ -187,7 +186,7 @@ export default function Filters({
         <button
           className={button}
           type="button"
-          onClick={() => change(initialScope)}
+          onClick={() => change(defaults)}
         >
           Reset
         </button>

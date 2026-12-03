@@ -1,3 +1,5 @@
+import { reportForm } from "@/components/dashboard/report";
+import { defaultReportRange } from "@/services/logs.service";
 import InvestigationChat from "@/components/chat/InvestigationChat";
 import { PageTitle } from "@/components/ui";
 
@@ -15,6 +17,7 @@ export default async function ChatPage({ searchParams }: PageProps<"/chat">) {
       <InvestigationChat
         key={new URLSearchParams(query).toString()}
         query={query}
+        defaults={reportForm(defaultReportRange())}
       />
     </>
   );

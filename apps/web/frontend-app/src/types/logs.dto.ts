@@ -107,7 +107,8 @@ export interface LogDetailRequest extends ReportScope, PageRequest {
 }
 
 export interface LogDetailResponse {
-  row: RankedLogRow;
+  template: LogTemplate;
+  row: RankedLogRow | null;
   /** Distinct historical assessments referenced by events on this page. */
   assessments: LogAssessment[];
   events: PaginatedResponse<LogEvent>;

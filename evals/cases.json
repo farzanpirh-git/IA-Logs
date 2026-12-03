@@ -1,5 +1,12 @@
 [
   {
+    "id": "WEB-03",
+    "owner": "apps/web",
+    "setup": "Stage 2B mock fixtures and an HTTP fetch double.",
+    "input": "Load all screens, scope the dashboard to staging, page through a template's events, search for an absent pattern, then fail a GET and retry it.",
+    "expected": "The dashboard total, chart and detail share the scope. Pages report the full matching total, absent matches show an empty state, and the failed read can be retried. Live transport uses GET only and UI code imports services for data access."
+  },
+  {
     "id": "WEB-02",
     "owner": "apps/web",
     "setup": "Stage 2A draft DTOs, an injected fetch double, and the Nov 27 demo fixture.",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   actions,
@@ -13,14 +13,19 @@ import {
   small,
   stack,
 } from "../ui";
-import { utc, type Group } from "./report";
+import { utc } from "./report";
+import type { ReportScope } from "@/types/logs.dto";
+import { getLogDetail } from "@/services/logs.service";
+import { PageControls, ReadState, useRead } from "../ReadState";
 
 export default function PatternDialog({
-  group,
+  report,
+  templateId,
   close,
   chatHref,
 }: {
-  group: Group;
+  report: ReportScope;
+  templateId: string;
   close: () => void;
   chatHref: string;
 }) {
@@ -28,7 +33,12 @@ export default function PatternDialog({
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
-  const { pattern, events } = group;
+  const [page, setPage] = useState(1);
+  const [eventsOpen, setEventsOpen] = useState(false);
+  const read = useRead(String(page), () =>
+    getLogDetail({ ...report, templateId, page, pageSize: 25 }),
+  );
+  const detail = read.data;
   return (
     <dialog
       aria-labelledby="detail-title"
@@ -44,54 +54,82 @@ export default function PatternDialog({
           Close
         </button>
       </header>
-      <div className={stack}>
-        <section className={item + " bg-[#f3f7fd]"}>
-          <div className={actions}>
-            <PriorityBadge level={pattern.priority} />
-            <small className={small}>{pattern.service}</small>
+      {!detail ? (
+        <ReadState label="log details" {...read} />
+      ) : (
+        <div className={stack}>
+          <section className={item + " bg-[#f3f7fd]"}>
+            <div className={actions}>
+              {detail.row && <PriorityBadge level={detail.row.priority} />}
+              <small className={small}>{detail.template.service}</small>
+            </div>
+            <h3 className="text-base font-bold">
+              {detail.template.normalizedPattern}
+            </h3>
+            <p className="mt-[5px]">
+              {
+                detail.assessments.find(
+                  (item) => item.priority === detail.row?.priority,
+                )?.reason
+              }
+            </p>
+            <small className={small}>
+              {detail.row ? (
+                <>
+                  {detail.row.eventCount} events ·{" "}
+                  {utc(detail.row.firstObservedAt)} to{" "}
+                  {utc(detail.row.lastObservedAt)} UTC
+                </>
+              ) : (
+                "No events match the current scope."
+              )}
+            </small>
+          </section>
+          <div>
+            <Link href={chatHref} className={primary}>
+              Investigate in Chat
+            </Link>
           </div>
-          <h3 className="text-base font-bold">{pattern.message}</h3>
-          <p className="mt-[5px]">{pattern.reason}</p>
-          <small className={small}>
-            {events.length} events · {utc(events[0].time)} to{" "}
-            {utc(events[events.length - 1].time)} UTC
-          </small>
-        </section>
-        <div>
-          <Link href={chatHref} className={primary}>
-            Investigate in Chat
-          </Link>
-        </div>
-        <details>
-          <summary>Show individual log events</summary>
-          <div className={stack}>
-            {events.map((event) => (
-              <details className={item} key={event.id}>
-                <summary>
-                  <span className="font-mono">{utc(event.time)} UTC</span> ·{" "}
-                  {event.pod}
-                </summary>
-                <pre className="rounded-[7px] bg-[#eef3fa] p-2.5 font-mono text-[.85rem] wrap-anywhere whitespace-pre-wrap">
-                  {utc(event.time)}Z service={pattern.service}
-                  {"\n"}cluster={event.cluster} namespace={event.namespace}{" "}
-                  node={event.node} pod={event.pod} container={event.container}
-                  {"\n"}event_id={event.id}
-                  {"\n"}
-                  {pattern.message}
-                </pre>
-              </details>
-            ))}
+          {detail.events.total > 0 && (
+            <details
+              open={eventsOpen}
+              onToggle={(event) => setEventsOpen(event.currentTarget.open)}
+            >
+              <summary>Show individual log events</summary>
+              <div className={stack}>
+                {detail.events.items.map((event) => (
+                  <details className={item} key={event.id}>
+                    <summary>
+                      <span className="font-mono">
+                        {utc(event.timestamp)} UTC
+                      </span>{" "}
+                      · {event.source.pod}
+                    </summary>
+                    <pre className="rounded-[7px] bg-[#eef3fa] p-2.5 font-mono text-[.85rem] wrap-anywhere whitespace-pre-wrap">
+                      {utc(event.timestamp)}Z service={detail.template.service}
+                      {"\n"}cluster={event.source.cluster} namespace=
+                      {event.source.namespace} node={event.source.node} pod=
+                      {event.source.pod} container={event.source.container}
+                      {"\n"}event_id={event.id}
+                      {"\n"}
+                      {event.originalText}
+                    </pre>
+                  </details>
+                ))}
+              </div>
+              <PageControls {...detail.events} change={setPage} />
+            </details>
+          )}
+          <div>
+            <Link
+              className={button}
+              href={{ pathname: "/alerts", query: { pattern: templateId } }}
+            >
+              Manage alert policy
+            </Link>
           </div>
-        </details>
-        <div>
-          <Link
-            className={button}
-            href={{ pathname: "/alerts", query: { pattern: pattern.id } }}
-          >
-            Manage alert policy
-          </Link>
         </div>
-      </div>
+      )}
     </dialog>
   );
 }

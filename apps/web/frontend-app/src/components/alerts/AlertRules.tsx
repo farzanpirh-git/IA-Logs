@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import type { AlertRulesResponse } from "@/types/alerts.dto";
 import {
   actions,
   button,
-  feedback,
   field,
   item,
   Label,
@@ -16,71 +16,69 @@ import {
   textButton,
 } from "../ui";
 
-type Template = { id: string; label: string; peak: number };
-type Rule = { policy: string; threshold: string; window: string };
-const defaults: Rule = { policy: "Default", threshold: "5", window: "5" };
+type Draft = { policy: string; threshold: string; window: string };
+const labels = {
+  default: "Default",
+  always_eligible: "Always eligible",
+  muted: "Muted",
+} as const;
 
 export default function AlertRules({
-  templates,
+  data,
   initial,
 }: {
-  templates: Template[];
+  data: AlertRulesResponse;
   initial?: string;
 }) {
+  const { templates, defaults } = data;
+  function draftFor(id: string): Draft {
+    const rule = templates.find((item) => item.template.id === id)?.rule;
+    return {
+      policy: labels[rule?.policy ?? "default"],
+      threshold: String(
+        rule?.policy === "always_eligible"
+          ? rule.threshold
+          : defaults.threshold,
+      ),
+      window: String(
+        rule?.policy === "always_eligible"
+          ? rule.windowMinutes
+          : defaults.windowMinutes,
+      ),
+    };
+  }
   const [id, setId] = useState(
-    templates.find((t) => t.id === initial)?.id ?? templates[0].id,
+    templates.find((item) => item.template.id === initial)?.template.id ??
+      templates[0]?.template.id ??
+      "",
   );
-  const [rules, setRules] = useState<Record<string, Rule>>({});
-  const [draft, setDraft] = useState(defaults);
-  const [status, setStatus] = useState("");
+  const [draft, setDraft] = useState(() => draftFor(id));
   function edit(id: string) {
     setId(id);
-    setDraft(rules[id] ?? defaults);
-    setStatus("");
+    setDraft(draftFor(id));
   }
-  function update(key: keyof Rule, value: string) {
+  function update(key: keyof Draft, value: string) {
     setDraft({ ...draft, [key]: value });
-    setStatus("");
   }
+  if (!templates.length)
+    return (
+      <Panel title="Alert rules">
+        <p className="text-muted">No log templates are available.</p>
+      </Panel>
+    );
   return (
     <Panel title="Alert rules">
       <div className={stack}>
-        <form
-          className={stack}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (
-              (
-                (event.nativeEvent as SubmitEvent)
-                  .submitter as HTMLButtonElement
-              )?.value === "test"
-            ) {
-              if (draft.policy === "Muted")
-                return setStatus("This template is muted.");
-              if (draft.policy === "Default" && id !== "payments")
-                return setStatus(
-                  "The default policy only alerts on P1 templates.",
-                );
-              const template = templates.find((t) => t.id === id)!;
-              return setStatus(
-                "Sample peak: " +
-                  template.peak +
-                  " matching events in a 5-minute interval.",
-              );
-            }
-            setRules({ ...rules, [id]: draft });
-            setStatus("Alert policy saved for this preview.");
-          }}
-        >
+        <form className={stack} onSubmit={(event) => event.preventDefault()}>
           <Label title="Log template">
             <select
               className={field + " w-full"}
               value={id}
               onChange={(e) => edit(e.target.value)}
             >
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
+              {templates.map(({ template, priority }) => (
+                <option key={template.id} value={template.id}>
+                  {priority} · {template.service} · {template.normalizedPattern}
                 </option>
               ))}
             </select>
@@ -97,7 +95,7 @@ export default function AlertRules({
             </select>
             <small className={small}>
               {draft.policy === "Default"
-                ? "P1 templates qualify at 5 matching events within 5 minutes."
+                ? `${defaults.priority} templates qualify at ${defaults.threshold} matching events within ${defaults.windowMinutes} minutes.`
                 : draft.policy === "Muted"
                   ? "Suppress email alerts for this template at every priority."
                   : "This template can alert at any priority once it reaches the threshold below."}
@@ -128,30 +126,25 @@ export default function AlertRules({
             </div>
           )}
           <div className={actions}>
-            <button className={primary}>Save policy</button>
-            <button className={button} value="test">
+            <button className={primary} disabled>
+              Save policy
+            </button>
+            <button className={button} type="button" disabled>
               Test with sample logs
             </button>
           </div>
-          <p role="status" className={feedback + " min-h-[1.3em]"}>
-            {status}
-          </p>
         </form>
         {templates
-          .filter((t) => rules[t.id] && rules[t.id].policy !== "Default")
-          .map((t) => (
-            <article key={t.id} className={item}>
-              <button className={textButton} onClick={() => edit(t.id)}>
-                {t.label.split(" · ")[2]}
+          .filter(({ rule }) => rule.policy !== "default")
+          .map(({ template, rule }) => (
+            <article key={template.id} className={item}>
+              <button className={textButton} onClick={() => edit(template.id)}>
+                {template.normalizedPattern}
               </button>
               <p className={small}>
-                {rules[t.id].policy}
-                {rules[t.id].policy === "Always eligible" &&
-                  " · " +
-                    rules[t.id].threshold +
-                    " events in " +
-                    rules[t.id].window +
-                    " min"}
+                {labels[rule.policy]}
+                {rule.policy === "always_eligible" &&
+                  ` · ${rule.threshold} events in ${rule.windowMinutes} min`}
               </p>
             </article>
           ))}
