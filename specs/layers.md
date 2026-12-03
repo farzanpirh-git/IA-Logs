@@ -1,0 +1,37 @@
+# Layer contracts and validation
+
+These are logical models for planning the first implementation. Names below identify concepts. Bind them to actual wire fields, database columns, or model tensors at the owning boundary. Use [schema.sql](schema.sql) for exact persisted column types, keys, nullability, and checks. Use [Spec.md](Spec.md) for required behavior.
+
+## Models shared across boundaries
+
+| Model | Fields and invariants |
+|---|---|
+| Source | Required strings for service, log stream, cluster, namespace, node, pod, and container. Read the source from the manifest. A pod change creates a distinct source but can reuse a template assessment. |
+| Completed batch | Identity is the full manifest location (bucket and key in storage). Carry source, run, producer batch ID, raw input identities and both Parquet references. A raw identity consists of bucket, key and revision. Prefer version ID, then ETag, with a key-only identity for an explicitly immutable source. Join entries to templates on batch-local template ID. |
+| Event and assessment | An entry has a batch-local ID, template ID, UTC event timestamp and original text. The stable template key is (service, log stream, normalized pattern). The assessment key adds scoring-set and model versions. A successful assessment has priority P1–P4 and optional score, confidence in [0,1], and reason. A stored event-minute is a UTC Unix second divisible by 60, with a positive occurrence count and a reference back to its historical assessment via the batch template. |
+| Report scope | UTC from and to with from < to, interpreted as [from, to). Optional cluster, namespace, node, pod, container, service, priority, and search. Include selected template IDs or incident identity for investigations. Preserve the validated range and source filters when opening chat or retrieving additional matching lines. |
+| Alert decision | Default eligibility applies to P1. Per-template policies are default, always eligible, or muted. Default means absence of an override row. Effective threshold and window in minutes are positive integers. Open incident key is (template, cluster, namespace). A pending digest snapshots the shared recipients and the newly qualifying incidents for the batch. |
+| Settings and conversation | Retention days for each store are positive integers or null to disable expiry. All three default to 30. Persist the approved chat endpoint key. Deployment configuration supplies its exact scheme, host, port, base path, model ID, and optional secret. Threads belong to users and retain their prompt version, scope, messages, and evidence links. |
+
+## Layer ownership
+
+| Owner | Input → output | Validate at this boundary | First evaluation |
+|---|---|---|---|
+| Web | Filter form and selected rows → report request or chat scope. API results → totals, chart, detail, empty/loading/error states. | Parse form dates as UTC, check range order, clear stale dependent selections, and surface validation or request errors. | WEB-01 |
+| FastAPI | HTTP body, query, cookie and CSRF token → authenticated command or query → public response. | Validate payload types, UTC bounds, session, thread ownership, CSRF on mutations and current password for credential changes. Exclude secrets and hashes from responses and logs. | API-01, API-02 |
+| Worker | Local manifest reference or SQS delivery → import command → durable imported, skipped, or held outcome. Pending digest → delivery result. | Validate envelope and configured location before fetching. Distinguish a handled outcome from a read or commit failure. Acknowledge only after a durable outcome. | WORKER-01 |
+| Application | Validated commands and repository state → import outcome, scoped report, incident changes, digest, or chat turn. | Enforce input overlap policy, versioned assessment reuse, transaction scope, and ownership. Preserve conversation usability on chat failure. | APP-01, APP-02, CHAT-01 |
+| Domain | Source, pattern, versions, event-time counts and policy → template key, assessment key, and alert eligibility. | Preserve meaningful literals, ignore only recognized leading timestamp artifacts, check priority and threshold, and isolate incident scopes. | DOMAIN-01, DOMAIN-02 |
+| SQLite adapter | Application records → rows, scoped projections and transaction outcome. | Map to strict schema, enable foreign keys per connection, use WAL, and enforce uniqueness and rollback. Expire counts, samples and linked evidence while retaining input claims and conversations. | DB-01, DB-02 |
+| LogAn and scoring adapters | Manifest and two Parquet files → batch records. Stable scoring input → validated assessment. | Check source, input revisions, paired files, required columns and template references. Validate model input/output against artifact metadata and the assessment model before persistence. | LOGAN-01, SCORE-01 |
+| Chat, email and storage adapters | Approved endpoint and scoped context → complete reply. Pending digest → local capture or SES receipt. Retention settings → managed lifecycle rules. | Check destination at request time, disable redirects, bound request size and timeout. Preserve send status and unrelated lifecycle rules. | CHAT-01, DELIVERY-01, STORAGE-01 |
+| Compose | Explicit local profile, archive path, volume, chat endpoint → local service topology. | Bind the UI to loopback, proxy the API, mount archive read-only, migrate before serving, and capture email locally. | LOCAL-01 |
+| EKS | Deployment configuration and secret references → frontend, backend and LLM workloads. | Require cloud bootstrap credentials, workload IAM role, separate frontend and LLM pods, a single backend pod with shared persistent SQLite, and same-origin routing. | EKS-01 |
+| Cross-layer evaluation | Fixed clock, versioned scorer and fixture provenance → observations through normal entry points. | Compare calls, counts and externally visible state before and after replay or failure. | ACCEPT-01 |
+
+## Decisions to close for the affected slice
+
+- Inspect the actual downloaded archive before fixing manifest field names, Parquet types, recognized Apache/MySQL timestamp formats, or the local mapping to stable object locations. Capture a minimal sanitized fixture preserving the real shape.
+- Record model artifact version, preprocessing, tensors, and output-to-priority mapping when the bundled scorer is available. Keep the deterministic scorer contract identical.
+- Minute rollups omit within-minute distribution. Specify and test how report queries honor non-minute-aligned UTC bounds and sample searches consistently with Parquet detail. Record the decision in the brief and API contract before implementing those queries.
+- Specify exact HTTP payloads, validation errors, pagination, and retry-visible outcomes with the first route consumer. Resolve late-event alert window boundaries, digest delivery after an ambiguous provider response, and retention cutoffs in the relevant slice before coding them.

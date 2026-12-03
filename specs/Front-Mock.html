@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IA-Logs · SRE Workspace Demo</title>
+<style>
+:root{color-scheme:light;--ink:#172337;--muted:#51647e;--line:#dce4ef;--paper:#f2f6fc;--blue:#244ecb;--nav:#111c31;--p1:#c33358;--p2:#bd651d;--p3:#4467bf;--p4:#8ea8cb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}button,input,select,textarea{font:inherit}button,select{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #6887f0;outline-offset:3px}button{border:1px solid var(--line);border-radius:8px;padding:8px 13px;background:white;color:var(--ink);font-weight:650}button:hover{background:#edf2ff}button.primary{background:var(--blue);color:white;border-color:var(--blue)}button.primary:hover{background:#173da9}button:disabled{opacity:.5;cursor:default}input:not([type=checkbox]),select,textarea{color:var(--ink);border:1px solid #cbd6e6;border-radius:8px;padding:8px 10px;background:white;min-width:0}textarea{width:100%;resize:vertical}input[type=checkbox]{accent-color:var(--blue);width:16px;height:16px}h1,h2,h3,p{margin:0}h1{font-size:clamp(1.8rem,4vw,2.65rem);line-height:1.1;letter-spacing:-.043em}h2{font-size:1.08rem;letter-spacing:-.012em}h3{font-size:1rem}small,.muted{color:var(--muted)}small{font-size:.82rem}strong{font-weight:700}[hidden]{display:none!important}
+.shell{min-height:100vh;display:grid;grid-template-columns:225px minmax(0,1fr)}aside.rail{background:var(--nav);color:white;display:flex;flex-direction:column;padding:26px 16px;gap:36px}.brand{display:flex;align-items:center;gap:10px;padding-left:8px;font-weight:750;font-size:1.12rem;letter-spacing:-.025em}.mark{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#3e69eb;font:800 17px ui-monospace,monospace}.rail nav{display:grid;gap:6px}.rail nav button{text-align:left;border-color:transparent;background:transparent;color:#c6d2e9;display:flex;gap:12px;align-items:center}.rail nav button span{width:20px;text-align:center}.rail nav button:hover,.rail nav button[aria-current=page]{background:#263957;color:white}.rail-note{color:#aebdd5;margin-top:auto;border-top:1px solid #33435d;padding:15px 8px 0}.main{width:100%;max-width:1550px;margin:auto;padding:26px clamp(16px,3.3vw,50px) 38px}.mast{display:flex;justify-content:space-between;align-items:center;padding-bottom:21px;border-bottom:1px solid var(--line);margin-bottom:25px}.mast strong{font-size:.88rem}.pill,.priority{display:inline-flex;align-items:center;border-radius:6px;padding:3px 8px;font-weight:700;font-size:.78rem;white-space:nowrap}.pill{background:#e9effa;color:#375172}.ok{background:#e1f4ed;color:#1f654f}.open{background:#fce9ee;color:#8b2a46}.title{margin-bottom:22px}.title p{margin-top:7px;color:var(--muted)}.panel{background:white;border:1px solid var(--line);border-radius:12px;box-shadow:0 3px 9px #182a4e06}.pad{padding:18px 20px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:13px}.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:15px}.filters label{display:grid;gap:4px;font-weight:650;font-size:.85rem}.filters .search{flex:1;min-width:190px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:15px}.metric small{display:block}.metric strong{font-size:1.75rem;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.metric:first-child{border-top:3px solid var(--blue)}.metric:nth-child(2){border-top:3px solid var(--p1)}.metric:nth-child(3){border-top:3px solid var(--p2)}.metric:nth-child(4){border-top:3px solid var(--p3)}.priority.P1{background:#fbe7ed;color:#9d2146}.priority.P2{background:#fff0de;color:#8a4a10}.priority.P3{background:#e9efff;color:#3254a4}.priority.P4{background:#eaf1fa;color:#425c7c}.trend{margin-bottom:15px}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.79rem;color:var(--muted)}.legend span{display:flex;align-items:center;gap:5px}.swatch{height:9px;width:9px;border-radius:2px;display:inline-block}.chart{display:grid;grid-template-columns:38px minmax(0,1fr);height:154px;margin-top:14px;font-size:.75rem;color:var(--muted)}.axis{display:flex;flex-direction:column;justify-content:space-between;text-align:right;padding-right:8px;padding-bottom:20px}.plot{display:flex;justify-content:space-around;align-items:end;position:relative;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,#e7eef7 0 1px,transparent 1px 25%);margin-bottom:18px}.column{display:flex;flex-direction:column-reverse;align-items:stretch;width:min(5%,38px);height:100%;position:relative;justify-content:flex-start}.column b{display:block}.column em{position:absolute;top:100%;padding-top:4px;left:50%;transform:translateX(-50%);font-style:normal;white-space:nowrap}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:11px 12px;border-bottom:1px solid #e7edf5}th{font-size:.81rem;color:var(--muted);background:#f6f8fc}tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#f8faff}.text-button{border:0;padding:2px;color:var(--blue);background:transparent;text-align:left}.pattern{max-width:360px;white-space:normal}.table-head{padding:15px 20px 0}.mono,code,pre{font-family:ui-monospace,monospace}.columns{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(265px,1fr);gap:15px;align-items:start}.stack{display:grid;gap:13px}.item{border:1px solid var(--line);border-radius:9px;padding:13px}.item p{margin-top:5px}.form-row{display:grid;gap:5px}.conversation{min-height:225px;max-height:390px;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:3px 1px 8px}.bubble{border-radius:11px;padding:11px 13px;background:#eff4fc;max-width:94%;white-space:pre-wrap;overflow-wrap:anywhere}.bubble.user{align-self:flex-end;background:#e7edff}.ask{display:flex;gap:8px;margin-top:10px}.ask input{flex:1}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.scope{margin:7px 0 12px}details summary{cursor:pointer;font-weight:650}.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}.settings-grid .form-row{font-weight:600}.settings-grid .form-row small{font-weight:400}.settings-grid .feedback:empty{display:none}.field-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.settings-grid input,.settings-grid textarea{width:100%}@media(max-width:850px){.settings-grid{grid-template-columns:1fr}}@media(max-width:480px){.field-pair{grid-template-columns:1fr}}.quiet{background:#f3f7fd}.raw{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef3fa;padding:10px;border-radius:7px;font-size:.85rem}.feedback{margin-top:6px;color:#235e4b;min-height:1.3em;font-size:.84rem}dialog{width:min(740px,calc(100% - 26px));max-height:89vh;overflow:auto;border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--ink);box-shadow:0 18px 70px #111c3150}dialog::backdrop{background:#172541a0}.close{margin-left:auto}dialog .section-head{position:sticky;top:-20px;background:white;padding:9px 0;z-index:1}.empty{padding:20px;color:var(--muted)}.footer{margin-top:18px;color:var(--muted);font-size:.83rem}
+@media(max-width:920px){.shell{grid-template-columns:175px minmax(0,1fr)}.columns{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:650px){.shell{display:block}.rail-note{display:none}aside.rail{padding:12px 14px;gap:9px}.rail nav{display:flex;flex-wrap:wrap}.rail nav button{padding:6px 8px;gap:5px}.main{padding-top:14px}.mast{margin-bottom:16px;padding-bottom:12px}.pad{padding:14px}.filters label{flex:1}.column em{font-size:.63rem}}
+  .storage-details{margin:0}
+  .storage-details dd{margin:2px 0 0;overflow-wrap:anywhere}
+  .recipient-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+  .recipient-row span{overflow-wrap:anywhere;min-width:0}
+.filters{display:grid;gap:12px}.filter-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.source-filters{margin:0;padding:8px 12px 12px;border:1px solid var(--line);border-radius:9px;min-width:0}.source-filters legend{font-size:.84rem;font-weight:650;padding:0 5px}.filter-row select{width:100%}.range-feedback{color:#9d2146;font-size:.85rem}.chart span.empty{grid-column:1/-1}.column{width:min(75%,38px);flex:0 1 38px;margin-inline:2px;min-width:0}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="rail">
+  <div class="brand"><span class="mark" aria-hidden="true">∿</span> IA-Logs</div>
+  <nav aria-label="Workspace">
+    <button type="button" data-page="dashboard" aria-current="page"><span aria-hidden="true">▥</span> Dashboard</button>
+    <button type="button" data-page="alerts"><span aria-hidden="true">◉</span> Alerts &amp; Issues</button>
+    <button type="button" data-page="chat"><span aria-hidden="true">▤</span> Chat</button>
+    <button type="button" data-page="settings"><span aria-hidden="true">⚙</span> Settings</button>
+  </nav>
+  <div class="rail-note">SRE workspace</div>
+</aside>
+<main class="main">
+  <header class="mast"><strong>OPERATIONS WORKSPACE</strong><span class="pill">Demo · Sample data</span></header>
+  <section id="dashboard">
+    <header class="title"><h1>Log overview</h1><p>Sample data through 27 Nov 2026 at 10:00 UTC.</p></header>
+    <form class="filters" id="filters">
+      <div class="filter-row">
+        <label>Time range<select id="window">
+          <option value="15">Last 15 minutes</option>
+          <option value="30">Last 30 minutes</option>
+          <option value="60" selected>Last hour</option>
+          <option value="1440">Last 24 hours</option>
+          <option value="10080">Last 7 days</option>
+          <option value="43200">Last 30 days</option>
+          <option value="129600">Last 90 days</option>
+          <option value="custom">Custom range</option>
+        </select></label>
+        <label>From (UTC)<input id="date-from" type="datetime-local" value="2026-11-27T09:00" required aria-describedby="range-feedback"></label>
+        <label>To (UTC)<input id="date-to" type="datetime-local" value="2026-11-27T10:00" required aria-describedby="range-feedback"></label>
+      </div>
+      <div id="range-feedback" class="range-feedback" role="status" hidden></div>
+      <fieldset class="source-filters">
+        <legend>Kubernetes source</legend>
+        <div class="filter-row">
+          <label>Cluster<select id="cluster"><option value="">All clusters</option></select></label>
+          <label>Namespace<select id="namespace"><option value="">All namespaces</option></select></label>
+          <label>Node<select id="node"><option value="">All nodes</option></select></label>
+          <label>Pod<select id="pod"><option value="">All pods</option></select></label>
+          <label>Container<select id="container"><option value="">All containers</option></select></label>
+        </div>
+      </fieldset>
+      <div class="filter-row">
+        <label>Priority<select id="priority"><option value="">All priorities</option><option>P1</option><option>P2</option><option>P3</option><option>P4</option></select></label>
+        <label>Service<select id="service"><option value="">All services</option></select></label>
+        <label>Events / min<select id="rate"><option value="0">Any rate</option><option value="1">At least 1</option><option value="3">At least 3</option><option value="5">At least 5</option></select></label>
+        <label class="search">Search message<input id="search" type="search" placeholder="e.g. connection refused"></label>
+        <button type="reset">Reset</button>
+      </div>
+    </form>
+    <div id="metrics" class="metrics" aria-live="polite"></div>
+    <section class="panel pad trend">
+      <header class="section-head"><div><h2>Log volume by priority</h2><small id="chart-interval">Matching events per 5-minute interval</small></div><div id="legend" class="legend"></div></header>
+      <div id="chart" class="chart" role="img" aria-label="Matching log events over time"></div>
+    </section>
+    <section class="panel">
+      <header class="section-head table-head"><h2>Ranked log patterns</h2><div class="actions"><small id="selected-count"></small><button class="primary" id="chat-selected" disabled>Chat with selection</button></div></header>
+      <div class="table-wrap"><table><thead><tr><th scope="col">Select</th><th scope="col">Priority</th><th scope="col">Pattern</th><th scope="col">Service</th><th scope="col">First observed</th><th scope="col">Last observed</th><th scope="col">Events</th><th scope="col">Events / min</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+  </section>
+  <section id="alerts" hidden>
+    <header class="title"><h1>Alerts &amp; Issues</h1><p>Manage template alert policies, recipients, and issue resolutions.</p></header>
+    <div class="columns">
+      <div class="stack">
+        <section class="panel pad stack">
+          <h2>Alert rules</h2>
+          <form class="stack" id="rule-form">
+            <label class="form-row">Log template<select id="rule-template" name="template"></select></label>
+            <label class="form-row">Alert policy<select id="rule-policy" name="policy" aria-describedby="policy-description">
+              <option value="default">Default</option>
+              <option value="eligible">Always eligible</option>
+              <option value="muted">Muted</option>
+            </select><small id="policy-description"></small></label>
+            <div class="field-pair" id="rule-threshold-fields" hidden>
+              <label class="form-row">Minimum matching events<input name="threshold" type="number" min="1" step="1" value="5" required disabled></label>
+              <label class="form-row">Within (minutes)<input name="window" type="number" min="1" step="1" value="5" required disabled></label>
+            </div>
+            <div class="actions"><button class="primary">Save policy</button><button type="button" id="preview-rule">Test with sample logs</button></div>
+            <div id="rule-feedback" class="feedback" role="status"></div>
+          </form>
+          <div id="rule-list" class="stack"></div>
+        </section>
+        <section class="panel pad stack">
+          <h2>Alert recipients</h2>
+          <small>Every alert uses this shared email list.</small>
+          <ul id="recipient-list" class="stack" style="padding:0;margin:0;list-style:none"></ul>
+          <form class="stack" id="recipient-form">
+            <label class="form-row">Recipient email<input name="email" type="email" placeholder="oncall@example.test" required></label>
+            <div class="actions"><button class="primary">Add recipient</button></div>
+          </form>
+          <div id="recipient-feedback" class="feedback" role="status"></div>
+        </section>
+      </div>
+      <div class="stack">
+        <section class="panel pad"><header class="section-head"><h2>Alert email history</h2></header><div class="stack" id="email-history"></div></section>
+        <section class="panel pad" id="issue-detail"></section>
+      </div>
+    </div>
+  </section>
+  <section id="chat" hidden>
+    <header class="title"><h1>Investigation chat</h1><p>Ask about a log pattern, an incident, or the current dashboard scope.</p></header>
+    <div class="columns">
+      <section class="panel pad"><header class="section-head"><h2>Local LLM</h2><span class="pill">Simulated responses</span></header>
+        <div class="actions scope"><small id="chat-scope"></small><button type="button" id="clear-scope">Clear selection</button><button type="button" id="new-chat">New chat</button></div>
+        <div class="conversation" id="conversation" aria-live="polite"></div>
+        <details id="active-instructions" class="item scope"><summary>Instructions for this chat</summary><p id="active-instructions-text" style="white-space:pre-wrap"></p></details>
+        <div class="actions"><button type="button" id="suggest">Suggest the first checks</button></div>
+        <form id="ask-form" class="ask"><input id="ask" aria-label="Message" placeholder="Ask about the logs…" maxlength="500" required><button class="primary">Send</button></form>
+      </section>
+      <aside class="stack">
+        <section class="panel pad"><header class="section-head"><h2>Related chat history</h2></header><div class="stack" id="history"></div></section>
+        <div class="actions"><button type="button" data-settings-shortcut>Chat and scoring settings</button></div>
+      </aside>
+    </div>
+  </section>
+  <section id="settings" hidden aria-labelledby="settings-title">
+    <header class="title"><h1 id="settings-title">Settings</h1><p>Manage your account, log retention, email sender, and investigation preferences.</p></header>
+    <div class="settings-grid">
+      <div class="stack">
+        <section class="panel pad">
+          <header class="section-head"><h2>My account</h2></header>
+          <form id="account-form" class="stack" autocomplete="off">
+            <div class="field-pair">
+              <label class="form-row">Username<input name="username" value="sre-admin" required></label>
+              <label class="form-row">Email address<input name="email" type="email" value="admin@example.test" required></label>
+            </div>
+            <label class="form-row">New password<input name="password" type="password" autocomplete="new-password" placeholder="Optional">
+              <small>Use a sample value here. The demo clears it on save.</small></label>
+            <div class="actions"><button class="primary">Save account settings</button></div>
+            <div id="account-feedback" class="feedback" role="status"></div>
+          </form>
+        </section>
+        <section class="panel pad">
+          <header class="section-head"><h2>S3 log storage</h2></header>
+          <dl class="stack storage-details">
+            <div><dt>S3 bucket</dt><dd class="mono">ia-logs-archive-111122223333-us-east-1</dd></div>
+            <div><dt>Raw logs prefix</dt><dd class="mono">raw/logsynth/cluster=eks-log-test/</dd></div>
+            <div><dt>Processed logs prefix</dt><dd class="mono">processed/logan/cluster=eks-log-test/</dd></div>
+          </dl>
+          <p><small>Sample bucket and prefixes managed through Terraform.</small></p>
+        </section>
+        <section class="panel pad">
+          <header class="section-head"><h2>Log retention</h2></header>
+          <form id="retention-form" class="stack" aria-describedby="retention-help">
+            <small id="retention-help">Leave a field blank to keep that data indefinitely. Shorter retention can expire existing data in the deployed app.</small>
+            <label class="form-row">Raw logs in S3 (days)<input name="rawDays" type="number" min="1" step="1"></label>
+            <label class="form-row">LogAn Parquet in S3 (days)<input name="parquetDays" type="number" min="1" step="1"></label>
+            <label class="form-row">Dashboard log records in SQLite (days)<input name="sqliteDays" type="number" min="1" step="1"></label>
+            <div class="actions"><button class="primary">Save retention settings</button></div>
+            <div id="retention-feedback" class="feedback" role="status"></div>
+          </form>
+        </section>
+        <section class="panel pad">
+          <header class="section-head"><h2>Amazon SES email alerts</h2></header>
+          <form id="ses-form" class="stack">
+            <div class="field-pair">
+              <label class="form-row">SES region<input name="region" value="us-east-1" required></label>
+              <label class="form-row">From email<input name="sender" type="email" value="alerts@example.test" required>
+                <small>Use an address covered by a verified SES identity in this region.</small></label>
+            </div>
+            <small>The deployed backend uses its AWS IAM role to send through the SES API. Manage recipients under Alerts &amp; Issues.</small>
+            <div class="actions"><button class="primary">Save email settings</button></div>
+            <div id="ses-feedback" class="feedback" role="status"></div>
+          </form>
+        </section>
+      </div>
+      <div class="stack">
+        <section class="panel pad" id="chat-settings">
+          <header class="section-head"><h2>Chat LLM</h2></header>
+          <form id="llm-form" class="stack" aria-describedby="llm-help">
+            <label class="form-row">OpenAI-compatible base URL
+              <input id="llm-base-url" class="mono" name="baseUrl" type="url" value="http://host.docker.internal:8080/v1" spellcheck="false" required>
+            </label>
+            <small id="llm-help">Enter the API base URL, such as http://host.docker.internal:8080/v1. The connection test is simulated here.</small>
+            <div class="actions">
+              <button type="submit" class="primary">Save chat model settings</button>
+              <button type="button" id="llm-test">Test connection</button>
+            </div>
+            <div id="llm-feedback" class="feedback" role="status"></div>
+          </form>
+        </section>
+        <section class="panel pad">
+          <header class="section-head"><h2>Default chat prompt</h2></header>
+          <form id="prompt-form" class="stack">
+            <label class="form-row">Instructions for future chats<textarea id="prompt" rows="5"></textarea>
+              <small>Saved instructions are attached when a new investigation chat starts.</small></label>
+            <div class="actions"><button class="primary">Save default instructions</button></div>
+            <div id="prompt-feedback" class="feedback" role="status"></div>
+          </form>
+        </section>
+        <section class="panel pad">
+          <header class="section-head"><h2>Log-scoring questions</h2></header>
+          <form id="questions-form" class="stack">
+            <label class="form-row">Questions used to assess criticality<textarea id="questions" rows="7" required></textarea>
+              <small>Edit one question per line based on the team's SRE experience. Sample priorities are fixed in this demo.</small></label>
+            <div class="actions"><button class="primary">Save scoring questions</button></div>
+            <div id="questions-feedback" class="feedback" role="status"></div>
+          </form>
+        </section>
+      </div>
+    </div>
+  </section>
+  <p class="footer">Interface prototype · All log events, alerts, and incidents shown here are simulated.</p>
+</main>
+</div>
+<dialog id="detail" aria-labelledby="dialog-title"><div id="detail-body"></div></dialog>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
+  "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+})[character]);
+const patterns = [
+  {id:"payments",priority:"P1",service:"payment-api",message:"All critical service replicas unavailable",reason:"Demo rule matched a critical availability event.",counts:[0,0,0,0,0,2,12,31,40,28,10,3]},
+  {id:"auth",priority:"P2",service:"auth-gateway",message:"Upstream connection refused",reason:"Repeated upstream connection failures.",counts:[0,3,1,3,5,10,15,22,25,14,7,2]},
+  {id:"orders-timeout",priority:"P2",service:"order-service",message:"Database query timed out",reason:"Repeated database timeouts in the sample window.",counts:[2,3,2,4,2,3,6,9,14,12,7,4]},
+  {id:"orders-retry",priority:"P3",service:"order-service",message:"Queue retry scheduled",reason:"A recoverable retry was recorded.",counts:[2,5,3,6,7,5,7,12,10,4,6,4]},
+  {id:"health",priority:"P4",service:"payment-api",message:"Health check completed",reason:"Successful health check event.",counts:[15,22,17,25,19,19,20,24,22,25,27,21]}
+];
+const priorities = ["P1","P2","P3","P4"];
+const names = {P1:"Critical",P2:"High",P3:"Medium",P4:"Low"};
+const patternFor = id => patterns.find(pattern => pattern.id === id);
+const sampleStart = Date.UTC(2026, 10, 27, 9);
+const sampleEnd = sampleStart + 60 * 60 * 1000;
+const daySeconds = 24 * 60 * 60;
+const sourceFilters = {
+  cluster: "All clusters",
+  namespace: "All namespaces",
+  node: "All nodes",
+  pod: "All pods",
+  container: "All containers"
+};
+const currentEvents = patterns.flatMap(pattern => pattern.counts.flatMap((count, slot) =>
+  Array.from({length:count}, (_, index) => {
+    const replica = index % 3 + 1;
+    const staging = replica === 3;
+    const namespace = pattern.service === "order-service" ? "fulfillment" : "commerce";
+    return {
+      pattern:pattern.id, id:pattern.id + "-" + slot + "-" + (index + 1),
+      second:slot * 300 + Math.floor((index + 1) * 300 / (count + 1)),
+      message:pattern.message, cluster:staging ? "eks-staging" : "eks-production",
+      namespace:staging ? "sandbox" : namespace,
+      node:staging ? "staging-node-01" : "production-node-0" + replica,
+      pod:pattern.service + "-" + replica, container:pattern.service
+    };
+  })));
+const historyEvents = [2, 18, 35, 61].flatMap(days =>
+  currentEvents.filter((_, index) => index % 8 === 0).map(event => ({
+    ...event, id:event.id + "-history-" + days, second:event.second - days * daySeconds
+  })));
+const events = [...historyEvents, ...currentEvents].sort((a,b) => a.second - b.second);
+const incidents = [
+  {id:"INC-1042",pattern:"payments",title:"Payment API replica outage",status:"Open",notes:""},
+  {id:"INC-1031",pattern:"payments",title:"Payment API outage after rollout",status:"Resolved",notes:"A readiness probe targeted the wrong port. The on-call engineer restored the previous configuration and verified the replicas returned to Ready."}
+];
+const emails = [
+  {issue:"INC-1042",time:"09:41:12",recipients:["oncall@example.test","sre-team@example.test"]},
+  {issue:"INC-1042",time:"09:46:12",recipients:["oncall@example.test","sre-team@example.test"]},
+  {issue:"INC-1031",time:"26 Nov · 14:07:30",recipients:["oncall@example.test"]}
+];
+const defaultRule = {policy:"default",threshold:5,window:5};
+const policyLabels = {default:"Default",eligible:"Always eligible",muted:"Muted"};
+const rules = loadAlertSetting("template-alert-policies", {});
+let alertRecipients = loadAlertSetting("alert-recipients", ["oncall@example.test","sre-team@example.test"]);
+const selected = new Set();
+let activeIssue = "INC-1042";
+let issueScope = "";
+let chatSelection = [];
+let messages = [];
+let activeDefault = "";
+let detailEvents = [];
+const settingsFields = {
+  account:["username","email"],
+  retention:["rawDays","parquetDays","sqliteDays"],
+  ses:["region","sender"],
+  llm:["baseUrl"]
+};
+const initialQuestions = "Is customer traffic affected?\nHow many replicas or services are affected?\nHas automatic recovery failed?\nIs immediate action required?";
+const initialPrompt = "Link to relevant logs, state what is uncertain, and suggest the first three checks.";
+function loadSetting(key, fallback) {
+  try { return localStorage.getItem("incident-lab-" + key) ?? fallback; }
+  catch { return fallback; }
+}
+function saveSetting(key, value) {
+  try { localStorage.setItem("incident-lab-" + key, value); }
+  catch { /* Some preview frames restrict browser storage. */ }
+}
+if (loadSetting("llm-endpoint", "") === "eks") {
+  byId("llm-base-url").value = "http://chat-llm.inference.svc.cluster.local:8000/v1";
+}
+for (const [section, fields] of Object.entries(settingsFields)) {
+  const form = byId(section + "-form");
+  for (const field of fields) {
+    const input = form.elements.namedItem(field);
+    input.value = loadSetting(section + "-" + field, input.value);
+  }
+}
+function validateChatBaseUrl() {
+  const input = byId("llm-base-url");
+  const url = parseChatUrl(input.value.trim());
+  const valid = url && ["http:", "https:"].includes(url.protocol) &&
+    !url.username && !url.password && !url.search && !url.hash &&
+    !url.pathname.replace(/\/+$/, "").endsWith("/chat/completions");
+  input.setCustomValidity(valid ? "" : "Enter an HTTP or HTTPS API base URL without credentials, a query, or a chat completions path.");
+  return byId("llm-form").reportValidity();
+}
+function parseChatUrl(value) {
+  try { return new URL(value); }
+  catch { return null; }
+}
+byId("llm-base-url").addEventListener("input", () => {
+  byId("llm-base-url").setCustomValidity("");
+  byId("llm-feedback").textContent = "";
+});
+byId("llm-test").addEventListener("click", () => {
+  if (!validateChatBaseUrl()) return;
+  byId("llm-feedback").textContent = "Base URL format is valid. The connection test was simulated.";
+});
+function loadAlertSetting(key, fallback) {
+  try { return JSON.parse(loadSetting(key, JSON.stringify(fallback))); }
+  catch { return fallback; }
+}
+for (const pattern of patterns) {
+  byId("rule-template").add(new Option(`${pattern.priority} · ${pattern.service} · ${pattern.message}`, pattern.id));
+}
+loadRuleEditor();
+byId("questions").value = loadSetting("questions", initialQuestions);
+byId("prompt").value = loadSetting("prompt", initialPrompt);
+let savedPrompt = byId("prompt").value;
+activeDefault = savedPrompt;
+for (const service of [...new Set(patterns.map(pattern => pattern.service))].sort()) {
+  byId("service").add(new Option(service, service));
+}
+function timestamp(second) {
+  return new Date(sampleStart + second * 1000).toISOString().slice(0, 19).replace("T", " ");
+}
+function badge(priority) {
+  return `<span class="priority ${priority}">${priority} · ${names[priority]}</span>`;
+}
+function selectedRange() {
+  const start = (Date.parse(byId("date-from").value + "Z") - sampleStart) / 1000;
+  const end = (Date.parse(byId("date-to").value + "Z") - sampleStart) / 1000;
+  return Number.isFinite(start) && Number.isFinite(end) && start < end ? {start, end} : null;
+}
+function setPresetRange() {
+  const minutes = Number(byId("window").value);
+  if (!minutes) return;
+  byId("date-from").value = new Date(sampleEnd - minutes * 60 * 1000).toISOString().slice(0, 16);
+  byId("date-to").value = new Date(sampleEnd).toISOString().slice(0, 16);
+}
+function updateSourceOptions() {
+  let sources = currentEvents;
+  for (const [field, label] of Object.entries(sourceFilters)) {
+    const select = byId(field);
+    const selectedValue = select.value;
+    const values = [...new Set(sources.map(source => source[field]))].sort();
+    select.replaceChildren(new Option(label, ""), ...values.map(value => new Option(value, value)));
+    if (values.includes(selectedValue)) {
+      select.value = selectedValue;
+      sources = sources.filter(source => source[field] === selectedValue);
+    }
+  }
+}
+function filtered(range = selectedRange()) {
+  if (!range) return [];
+  const {start, end} = range;
+  const minutes = (end - start) / 60;
+  const query = byId("search").value.trim().toLowerCase();
+  const sourceCriteria = Object.keys(sourceFilters)
+    .map(field => [field, byId(field).value]).filter(([, value]) => value);
+  return patterns.flatMap(pattern => {
+    if (byId("priority").value && pattern.priority !== byId("priority").value) return [];
+    if (byId("service").value && pattern.service !== byId("service").value) return [];
+    const matches = events.filter(event => event.pattern === pattern.id && event.second >= start &&
+      event.second < end && event.message.toLowerCase().includes(query) &&
+      sourceCriteria.every(([field, value]) => event[field] === value));
+    if (!matches.length || matches.length / minutes < Number(byId("rate").value)) return [];
+    return [{pattern, matches}];
+  });
+}
+function updateSelection() {
+  byId("selected-count").textContent = selected.size ? selected.size + " selected" : "";
+  byId("chat-selected").disabled = !selected.size;
+}
+function renderDashboard() {
+  const range = selectedRange();
+  const feedback = byId("range-feedback");
+  feedback.hidden = Boolean(range);
+  feedback.textContent = range ? "" : "Enter both times. The To time must be later than From.";
+  const groups = filtered(range);
+  const minutes = range ? (range.end - range.start) / 60 : 0;
+  for (const id of selected) {
+    if (!groups.some(group => group.pattern.id === id)) selected.delete(id);
+  }
+  const metrics = [
+    ["Matching events",groups.reduce((total,group) => total + group.matches.length,0)],
+    ["Critical patterns",groups.filter(group => group.pattern.priority === "P1").length],
+    ["High-priority patterns",groups.filter(group => group.pattern.priority === "P2").length],
+    ["Reporting services",new Set(groups.map(group => group.pattern.service)).size]
+  ];
+  byId("metrics").innerHTML = metrics.map(([label,value]) =>
+    `<div class="panel pad metric"><small>${label}</small><strong>${value.toLocaleString()}</strong></div>`).join("");
+  renderTrend(groups, range);
+  byId("rows").innerHTML = groups.map(({pattern,matches}) =>
+    `<tr><td><input type="checkbox" data-select="${pattern.id}" aria-label="Select ${escapeHtml(pattern.message)}" ${selected.has(pattern.id) ? "checked" : ""}></td>
+    <td>${badge(pattern.priority)}</td><td class="pattern"><button class="text-button" data-detail="${pattern.id}">${escapeHtml(pattern.message)}</button></td>
+    <td>${pattern.service}</td><td class="mono">${timestamp(matches[0].second)}</td><td class="mono">${timestamp(matches.at(-1).second)}</td>
+    <td>${matches.length}</td><td>${matches.length / minutes < 0.05 ? "&lt;0.1" : (matches.length / minutes).toFixed(1)}</td></tr>`).join("") ||
+    `<tr><td colspan="8" class="empty">${range ? "No events match the current filters." : "Select a valid time range."}</td></tr>`;
+  updateSelection();
+}
+function renderTrend(groups, range) {
+  const chart = byId("chart");
+  if (!range) {
+    byId("chart-interval").textContent = "";
+    chart.setAttribute("aria-label", "Select a valid time range to view the trend.");
+    chart.innerHTML = '<span class="empty">Select a valid time range to view the trend.</span>';
+    return;
+  }
+  const {start, end} = range;
+  const duration = end - start;
+  const intervals = [60, 300, 900, 1800, 3600, 10800, 21600, 43200, daySeconds, 3 * daySeconds, 7 * daySeconds, 30 * daySeconds];
+  const target = duration / 24;
+  const step = intervals.find(seconds => seconds >= target) ?? Math.ceil(target / daySeconds) * daySeconds;
+  const unit = step >= daySeconds ? "day" : step >= 3600 ? "hour" : "minute";
+  const size = step / {day:daySeconds, hour:3600, minute:60}[unit];
+  byId("chart-interval").textContent = `Matching events per ${size}-${unit} interval · UTC`;
+  const bins = Array.from({length:Math.ceil(duration / step)}, () => [0,0,0,0]);
+  for (const {pattern, matches} of groups) {
+    for (const event of matches) {
+      bins[Math.floor((event.second - start) / step)][priorities.indexOf(pattern.priority)]++;
+    }
+  }
+  const totals = bins.map(bin => bin.reduce((sum, value) => sum + value, 0));
+  const max = Math.max(4, Math.ceil(Math.max(...totals) / 20) * 20);
+  const frequency = Math.max(1, Math.ceil(bins.length / 6));
+  chart.setAttribute("aria-label", "Matching events by priority, UTC. " + totals.map((count, index) =>
+    timestamp(start + index * step) + " " + count).join(", "));
+  chart.innerHTML = `<div class="axis">${[1,.75,.5,.25,0].map(fraction => `<span>${max * fraction}</span>`).join("")}</div>
+    <div class="plot">${bins.map((bin,index) => {
+      const time = timestamp(start + index * step);
+      const label = duration >= daySeconds ? time.slice(0, 10) : time.slice(11, 16);
+      const description = bin.map((value,rank) => priorities[rank] + " " + value).join(", ");
+      return `<div class="column" title="${time} UTC · ${description}">
+      ${bin.map((value, rank) => `<b style="height:${value / max * 100}%;background:var(--${priorities[rank].toLowerCase()})"></b>`).join("")}
+      ${index % frequency === 0 ? `<em>${label}</em>` : ""}</div>`;
+    }).join("")}</div>`;
+}
+byId("legend").innerHTML = priorities.map(priority => `<span><i class="swatch" style="background:var(--${priority.toLowerCase()})"></i>${priority} ${names[priority]}</span>`).join("");
+function page(name) {
+  for (const key of ["dashboard","alerts","chat","settings"]) byId(key).hidden = name !== key;
+  for (const button of document.querySelectorAll("[data-page]")) {
+    if (button.dataset.page === name) button.setAttribute("aria-current","page");
+    else button.removeAttribute("aria-current");
+  }
+  if (name === "alerts") renderAlerts();
+  if (name === "chat") renderChat();
+}
+function inspect(id, all = false) {
+  const pattern = patternFor(id);
+  const group = filtered().find(row => row.pattern.id === id);
+  detailEvents = all ? currentEvents.filter(event => event.pattern === id) : group?.matches ?? [];
+  byId("detail-body").innerHTML = `
+    <header class="section-head"><h2 id="dialog-title">Log pattern details</h2><button class="close" data-close>Close</button></header>
+    <div class="stack">
+      <section class="item quiet"><div class="actions">${badge(pattern.priority)} <small>${pattern.service}</small></div>
+      <h3>${escapeHtml(pattern.message)}</h3><p>${escapeHtml(pattern.reason)}</p>
+      <small>${detailEvents.length ? `${detailEvents.length} events · ${timestamp(detailEvents[0].second)} to ${timestamp(detailEvents.at(-1).second)} UTC` : "No events match the current filters."}</small></section>
+      <div class="actions"><button class="primary" data-chat-pattern="${id}">Investigate in Chat</button></div>
+      <details><summary>Show individual log events</summary><div class="stack">
+        ${detailEvents.map(event => `<details class="item"><summary><span class="mono">${timestamp(event.second)} UTC</span> · ${event.pod}</summary><pre class="raw">${timestamp(event.second)}Z service=${pattern.service}
+cluster=${event.cluster} namespace=${event.namespace} node=${event.node} pod=${event.pod} container=${event.container}
+event_id=${event.id}
+${escapeHtml(event.message)}</pre></details>`).join("")}
+      </div></details>
+      <div class="actions"><button type="button" data-edit-rule="${id}">Manage alert policy</button></div>
+    </div>`;
+  if (!byId("detail").open) byId("detail").showModal();
+}
+function renderAlerts() {
+  byId("email-history").innerHTML = emails.map(email => {
+    const issue = incidents.find(item => item.id === email.issue);
+    return `<article class="item"><div class="actions">${badge("P1")} <span class="pill ok">Sent</span></div>
+    <p><button class="text-button" data-issue="${issue.id}">${issue.id} · ${escapeHtml(issue.title)}</button></p>
+    <small>${email.time} UTC</small>
+    <p><small>Recipients: ${email.recipients.map(escapeHtml).join(", ")}</small></p></article>`;
+  }).join("");
+  renderRuleList();
+  renderRecipients();
+  const issue = incidents.find(item => item.id === activeIssue);
+  byId("issue-detail").innerHTML = `<header class="section-head"><h2>${issue.id}</h2><span class="pill ${issue.status === "Open" ? "open" : "ok"}">${issue.status}</span></header>
+    <div class="stack"><h3>${escapeHtml(issue.title)}</h3><div class="actions">
+    <button data-detail="${issue.pattern}" data-all>View triggering logs</button>
+    <button class="primary" data-chat-issue="${issue.id}">Open issue in Chat</button></div>
+    ${issue.status === "Open" ? `<form id="resolve-form" class="stack"><label class="form-row">Cause and resolution<textarea name="notes" rows="4" required placeholder="What caused the issue? What fixed it?"></textarea></label><button>Mark resolved</button></form>` :
+    `<div class="item quiet"><strong>Resolution</strong><p style="white-space:pre-wrap">${escapeHtml(issue.notes)}</p></div>`}
+    </div>`;
+}
+function renderRuleList() {
+  byId("rule-list").innerHTML = Object.entries(rules).map(([id, rule]) => {
+    const pattern = patternFor(id);
+    const detail = rule.policy === "eligible" ? ` · ${rule.threshold} events in ${rule.window} min` : "";
+    return `<article class="item"><button type="button" class="text-button" data-edit-rule="${id}">${escapeHtml(pattern.message)}</button>
+      <p><small>${pattern.priority} · ${policyLabels[rule.policy]}${detail}</small></p></article>`;
+  }).join("");
+}
+function renderRecipients() {
+  byId("recipient-list").innerHTML = alertRecipients.map(email => `<li class="item recipient-row">
+    <span>${escapeHtml(email)}</span><button type="button" data-remove-recipient="${escapeHtml(email)}"
+      aria-label="Remove ${escapeHtml(email)}">Remove</button></li>`).join("") ||
+    '<li class="muted">Add a recipient to enable email delivery.</li>';
+}
+function loadRuleEditor() {
+  const rule = rules[byId("rule-template").value] ?? defaultRule;
+  const form = byId("rule-form");
+  form.elements.policy.value = rule.policy;
+  form.elements.threshold.value = rule.threshold ?? defaultRule.threshold;
+  form.elements.window.value = rule.window ?? defaultRule.window;
+  updatePolicyFields();
+}
+function updatePolicyFields() {
+  const policy = byId("rule-policy").value;
+  const descriptions = {
+    default:`P1 templates qualify at ${defaultRule.threshold} matching events within ${defaultRule.window} minutes.`,
+    eligible:"This template can alert at any priority once it reaches the threshold below.",
+    muted:"Suppress email alerts for this template at every priority."
+  };
+  const form = byId("rule-form");
+  const custom = policy === "eligible";
+  byId("rule-threshold-fields").hidden = !custom;
+  form.elements.threshold.disabled = !custom;
+  form.elements.window.disabled = !custom;
+  byId("policy-description").textContent = descriptions[policy];
+  byId("rule-feedback").textContent = "";
+}
+function readRule(form) {
+  const {policy, threshold, window} = form.elements;
+  if (policy.value === "eligible") {
+    return {policy:policy.value,threshold:threshold.valueAsNumber,window:window.valueAsNumber};
+  }
+  return policy.value === "muted" ? {policy:policy.value} : defaultRule;
+}
+function previewRule() {
+  const form = byId("rule-form");
+  if (!form.reportValidity()) return;
+  const rule = readRule(form);
+  const pattern = patternFor(byId("rule-template").value);
+  const feedback = byId("rule-feedback");
+  if (rule.policy === "muted" || (rule.policy === "default" && pattern.priority !== "P1")) {
+    feedback.textContent = rule.policy === "muted" ? "This template is muted." : "The default policy only alerts on P1 templates.";
+    return;
+  }
+  const matches = currentEvents.filter(event => event.pattern === pattern.id);
+  let start = 0;
+  const qualifies = matches.some((event, index) => {
+    while (event.second - matches[start].second > rule.window * 60) start++;
+    return index - start + 1 >= rule.threshold;
+  });
+  if (!qualifies) {
+    feedback.textContent = "No sample window meets this threshold.";
+  } else if (alertRecipients.length === 0) {
+    feedback.textContent = "Sample logs meet the threshold. Add a recipient to enable email delivery.";
+  } else {
+    feedback.textContent = `Sample logs meet the threshold. An alert would go to ${alertRecipients.join(", ")}.`;
+  }
+}
+function startChat(ids = [], issue = "") {
+  chatSelection = ids;
+  issueScope = issue;
+  activeDefault = savedPrompt;
+  messages = [];
+  page("chat");
+}
+const previousChats = [
+  {id:"today",issue:"INC-1042",title:"Initial outage triage",question:"When did the replica outage begin?",answer:"The sample first records unavailable payment replicas shortly after 09:25 UTC. Check rollout and readiness events around that time."},
+  {id:"prior",issue:"INC-1031",title:"Readiness probe investigation",question:"Why did the previous rollout fail?",answer:"The previous issue was traced to a readiness probe targeting the wrong port. The on-call engineer restored the earlier configuration and verified replica readiness."}
+];
+function renderChat() {
+  const current = chatSelection.map(id => patternFor(id).service);
+  const range = selectedRange();
+  const scopeText = issueScope ? issueScope + " · " + [...new Set(current)].join(", ") :
+    [
+      chatSelection.length ? chatSelection.length + " selected pattern(s)" : "Dashboard scope",
+      byId("service").value || "All services",
+      ...Object.keys(sourceFilters).map(field => byId(field).value).filter(Boolean),
+      range ? `${timestamp(range.start).slice(0, 16)} to ${timestamp(range.end).slice(0, 16)} UTC` : "Invalid time range"
+    ].join(" · ");
+  byId("chat-scope").textContent = scopeText;
+  byId("clear-scope").hidden = !chatSelection.length && !issueScope;
+  byId("active-instructions").hidden = !activeDefault;
+  byId("active-instructions-text").textContent = activeDefault;
+  byId("conversation").innerHTML = (messages.length ? messages : [{
+    role:"assistant",text:"Ask a question about the logs. I can summarize the sample evidence or suggest what to check next."
+  }]).map(message => `<div class="bubble ${message.role}">
+    <strong>${message.role === "user" ? "You" : "Local LLM · Demo"}</strong><div>${escapeHtml(message.text)}</div>
+    ${message.evidence ? `<button class="text-button" data-detail="${message.evidence}" ${issueScope ? "data-all" : ""}>Inspect evidence</button>` : ""}</div>`).join("");
+  byId("conversation").scrollTop = byId("conversation").scrollHeight;
+  const related = previousChats.filter(chat => {
+    const issue = incidents.find(item => item.id === chat.issue);
+    return issue.id === issueScope || chatSelection.includes(issue.pattern) || (!issueScope && !chatSelection.length);
+  });
+  byId("history").innerHTML = related.map(chat => {
+    const issue = incidents.find(item => item.id === chat.issue);
+    return `<article class="item"><small>${chat.issue} · ${issue.status}</small><br>
+      <button class="text-button" data-history="${chat.id}">${escapeHtml(chat.title)}</button>
+      ${issue.notes ? `<p><small>${escapeHtml(issue.notes)}</small></p>` : ""}</article>`;
+  }).join("") || '<p class="muted">No related chat in this sample.</p>';
+}
+function askQuestion(question) {
+  const dashboardGroups = filtered();
+  const groups = issueScope
+    ? chatSelection.map(id => ({pattern:patternFor(id), matches:currentEvents.filter(event => event.pattern === id)}))
+    : chatSelection.length ? dashboardGroups.filter(group => chatSelection.includes(group.pattern.id)) : dashboardGroups;
+  const group = groups[0];
+  messages.push({role:"user",text:question});
+  const summary = groups.map(({pattern,matches}) =>
+    `${pattern.service}: ${matches.length} events for “${pattern.message}”, first observed at ${timestamp(matches[0].second)} UTC.`).join("\n");
+  const answer = group ? `${summary}\n\nNext checks: review the service timeline, compare the first failure with recent changes, and check dependency health. The sample evidence leaves the cause uncertain.` :
+    "There are no matching events in the current scope. Try broadening the dashboard filters.";
+  messages.push({role:"assistant",text:answer,evidence:group?.pattern.id});
+  renderChat();
+}
+document.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.dataset.page) page(button.dataset.page);
+  if (button.hasAttribute("data-settings-shortcut")) {
+    page("settings");
+    byId("llm-base-url").focus();
+  }
+  if (button.dataset.editRule) {
+    if (byId("detail").open) byId("detail").close();
+    page("alerts");
+    byId("rule-template").value = button.dataset.editRule;
+    loadRuleEditor();
+    byId("rule-policy").focus();
+  }
+  if (button.dataset.removeRecipient) {
+    alertRecipients = alertRecipients.filter(email => email !== button.dataset.removeRecipient);
+    saveSetting("alert-recipients", JSON.stringify(alertRecipients));
+    renderRecipients();
+    byId("recipient-form").elements.email.focus();
+    byId("recipient-feedback").textContent = "Recipient removed.";
+    byId("rule-feedback").textContent = "";
+  }
+  if (button.id === "preview-rule") previewRule();
+  if (button.dataset.detail) inspect(button.dataset.detail, button.hasAttribute("data-all"));
+  if (button.hasAttribute("data-close")) byId("detail").close();
+  if (button.dataset.chatPattern) {
+    byId("detail").close();
+    startChat([button.dataset.chatPattern]);
+  }
+  if (button.dataset.issue) {
+    activeIssue = button.dataset.issue;
+    renderAlerts();
+  }
+  if (button.dataset.chatIssue) {
+    const issue = incidents.find(item => item.id === button.dataset.chatIssue);
+    startChat([issue.pattern],issue.id);
+  }
+  if (button.dataset.history) {
+    const chat = previousChats.find(item => item.id === button.dataset.history);
+    const issue = incidents.find(item => item.id === chat.issue);
+    startChat([issue.pattern],issue.id);
+    messages = [{role:"user",text:chat.question},{role:"assistant",text:chat.answer,evidence:issue.pattern}];
+    renderChat();
+  }
+  if (button.id === "chat-selected") startChat([...selected]);
+  if (button.id === "clear-scope") startChat();
+  if (button.id === "new-chat") startChat(chatSelection,issueScope);
+  if (button.id === "suggest") askQuestion("What should I check first?");
+});
+byId("rule-template").addEventListener("change", loadRuleEditor);
+byId("rule-policy").addEventListener("change", updatePolicyFields);
+byId("rule-threshold-fields").addEventListener("input", () => {
+  byId("rule-feedback").textContent = "";
+});
+byId("filters").addEventListener("input", event => {
+  if (event.target.id === "window") setPresetRange();
+  if (["date-from", "date-to"].includes(event.target.id)) byId("window").value = "custom";
+  if (Object.hasOwn(sourceFilters, event.target.id)) updateSourceOptions();
+  renderDashboard();
+});
+byId("filters").addEventListener("submit",event => event.preventDefault());
+byId("filters").addEventListener("reset", () => setTimeout(() => {
+  for (const field of Object.keys(sourceFilters)) byId(field).value = "";
+  updateSourceOptions();
+  setPresetRange();
+  renderDashboard();
+}, 0));
+byId("rows").addEventListener("change",event => {
+  const id = event.target.dataset.select;
+  if (!id) return;
+  if (event.target.checked) selected.add(id);
+  else selected.delete(id);
+  updateSelection();
+});
+document.addEventListener("submit", event => {
+  const form = event.target;
+  const values = new FormData(form);
+  const section = form.id.replace(/-form$/, "");
+  if (Object.hasOwn(settingsFields, section)) {
+    event.preventDefault();
+    if (section === "llm" && !validateChatBaseUrl()) return;
+    for (const field of settingsFields[section]) {
+      saveSetting(section + "-" + field, values.get(field).trim());
+    }
+    if (section === "account") form.elements.namedItem("password").value = "";
+    if (section === "llm") byId("llm-base-url").value = values.get("baseUrl").trim();
+    byId(section + "-feedback").textContent = section === "retention"
+      ? "Retention preferences saved for the demo. All sample logs are still available."
+      : "Saved for this demo.";
+    return;
+  }
+  if (form.id === "rule-form") {
+    event.preventDefault();
+    const id = values.get("template");
+    const rule = readRule(form);
+    if (rule.policy === "default") delete rules[id];
+    else rules[id] = rule;
+    saveSetting("template-alert-policies", JSON.stringify(rules));
+    renderRuleList();
+    byId("rule-feedback").textContent = "Alert policy saved.";
+  }
+  if (form.id === "recipient-form") {
+    event.preventDefault();
+    const email = values.get("email").trim();
+    const feedback = byId("recipient-feedback");
+    if (alertRecipients.some(recipient => recipient.toLowerCase() === email.toLowerCase())) {
+      feedback.textContent = "This address is already on the list.";
+      return;
+    }
+    alertRecipients.push(email);
+    saveSetting("alert-recipients", JSON.stringify(alertRecipients));
+    renderRecipients();
+    form.reset();
+    feedback.textContent = "Recipient added.";
+    byId("rule-feedback").textContent = "";
+  }
+  if (form.id === "resolve-form") {
+    event.preventDefault();
+    const notes = values.get("notes").trim();
+    if (!notes) return;
+    const issue = incidents.find(item => item.id === activeIssue);
+    issue.status = "Resolved";
+    issue.notes = notes;
+    renderAlerts();
+  }
+  if (form.id === "ask-form") {
+    event.preventDefault();
+    const question = byId("ask").value.trim();
+    if (!question) return;
+    byId("ask").value = "";
+    askQuestion(question);
+  }
+  if (form.id === "questions-form" || form.id === "prompt-form") {
+    event.preventDefault();
+    const key = form.id === "questions-form" ? "questions" : "prompt";
+    const value = byId(key).value.trim();
+    saveSetting(key,value);
+    if (key === "prompt") savedPrompt = value;
+    byId(key + "-feedback").textContent = key === "prompt"
+      ? "Saved for new chats in this demo." : "Scoring questions saved for review.";
+  }
+});
+updateSourceOptions();
+renderDashboard();
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+# IA-Logs v1 implementation brief
+
+Build one working project with Next.js, FastAPI, a Python batch worker, and SQLite. Run the full stack on a Mac with Docker Compose and the downloaded LogAn archive. Package the same application for a later deployment to the existing EKS cluster.
+
+## Runtime and configuration
+
+| Concern | Local Docker Compose | EKS |
+|---|---|---|
+| Web and API | Run Next.js and FastAPI as separate Docker Compose services. Publish Next.js on loopback and proxy same-origin `/api/v1` requests to FastAPI. | Give Next.js its own container image, Deployment, and Kubernetes Service. Run its pod separately from the backend pod and deploy them independently. Route the same HTTPS origin to the frontend Service for UI requests and the backend Service for `/api/v1` requests. |
+| Backend and storage | FastAPI and the worker share one Python image and one persistent SQLite volume. Mount the extracted LogAn archive read-only. | Give the backend its own Deployment and Service. Start with one backend pod containing FastAPI and the worker. Mount the SQLite volume only in the backend pod. Run the chat LLM in its own pod and expose it through an internal Service. |
+| Import and alerts | Provide an import command that finds `_SUCCESS.json` files in the extracted archive and runs the normal importer. Capture alert digests locally for inspection. | Poll SQS for completed LogAn manifests. Read raw and processed files from S3 and deliver alert digests through SES. Use the workload's AWS IAM role. |
+| Chat server | Use an approved base URL such as `http://host.docker.internal:8080/v1` for a compatible server running on the Mac. Provide a stub for repeatable tests. | Use the approved internal Kubernetes Service for the LLM, for example `http://chat-llm.inference.svc.cluster.local:8000/v1`. |
+| Initial account | Seed `admin / admin` once in the explicit local development profile. Let the user change both in Settings. | Require a unique bootstrap password from a deployment secret. Reject the local default in cloud mode. |
+
+Use SQLite WAL and short transactions. Share schema and data access between the API and worker. Apply migrations before the two processes begin handling requests. Keep the S3 bucket and allowed prefixes in deployment configuration and display them as read-only in Settings. Use the existing infrastructure and AWS manifests where available.
+
+## Import, scoring, and retention
+
+1. Read and validate the completion manifest, its source metadata, its raw input list, and its paired `templates.parquet` and `log_entries.parquet`. Join via `template_id` within the batch. Use `timestamp` as the event time, `original_text` for samples, and the manifest to identify the Kubernetes source.
+2. Identify a completed batch by its full manifest location. Record each raw input's bucket, key, and version ID or ETag when available. A repeat batch and a batch consisting entirely of previously imported inputs leave counts intact. Hold a partially overlapping batch for LogAn to process only the fresh objects. Distinct object keys are separate inputs in v1.
+3. Resolve a template by stable service, log stream, and normalized pattern. Strip only recognized leading timestamp artifacts. Apache and MySQL need this for the sample. Preserve the grouping produced by LogAn and meaningful error literals. Exclude run and pod identifiers from the scoring key.
+4. Find an assessment for the template, model version, and scoring-question version. Invoke the bundled ONNX scorer only when that combination is new. Keep a deterministic test scorer available in the local test profile. Store per-source event-minute counts and representative samples with their assessment references so historical priorities stay accurate.
+5. Commit the results, input ledger, batch checkpoint, incident changes, and pending digest in one transaction. Acknowledge SQS after commit. Process pending emails independently and show send status in the UI.
+6. Evaluate the existing default P1 rule and per-template overrides using the configured threshold and event-time window. Maintain one open incident per template, cluster, and namespace. Group newly qualifying incidents into one digest for the shared recipient list. Suppress repeat digests for an open issue.
+7. Default raw S3, processed Parquet, and SQLite log retention to 30 days each. Purge expired SQLite counts and samples, including linked chat evidence. Keep conversations. In EKS, update the two managed S3 lifecycle rules while preserving other rules and coordinating ownership with Terraform. In local mode, store the settings and exercise SQLite expiry without making AWS calls.
+
+Core tables include users, sessions, settings, versioned prompts and scoring sets, sources, batches, batch inputs, templates, assessments, minute counts, samples, incidents, alert rules and recipients, email digests and their incidents, and chat threads, messages, and evidence.
+
+## FastAPI and Next.js
+
+| Route family under `/api/v1` | Behavior |
+|---|---|
+| `/auth`, `/account` | Login, logout, current account, and username, email, or password changes. Require the current password for credential changes and invalidate other sessions after a change. |
+| `/dashboard`, `/templates` | Summary, trends, ranked templates, and paginated details. Filter by cluster, namespace, node, pod, container, service, and priority. Accept explicit UTC `from` and `to` date-times with an inclusive start and exclusive end. Search patterns and indexed samples. Retrieve extra matching lines from Parquet using the same filters. |
+| `/incidents`, `/alerts` | List and resolve incidents. Manage default, always-eligible, and muted template policies, thresholds, shared recipients, and digest history. |
+| `/settings` | Manage retention, SES region and sender, chat base URL, default prompt, and scoring questions. Show deployment-managed storage paths. |
+| `/chat/threads` | Start a scoped investigation, post messages, and fetch history. Build context from selected templates or an incident. |
+| `/health/live`, `/health/ready` | Provide process and application readiness checks. |
+
+Build the Next.js dashboard, log detail, alerts and issues, chat, and Settings screens using the existing demo as the interaction reference. Show loading states and actionable errors for slow or failed requests. In Log Overview, provide Kubernetes source filters and UTC From/To inputs with short presets and 24-hour, 7-day, 30-day, and 90-day presets. Narrow source options as selections change and adapt chart intervals for longer ranges. Apply the same time and source scope to totals, trends, details, and chat started from the dashboard.
+
+## Login and chat endpoint safeguards
+
+- Hash passwords with Argon2id. Use expiring server-side sessions and an HttpOnly cookie with SameSite enabled, Secure on HTTPS, and CSRF protection for state-changing requests. Restrict the development default to loopback and require replacing its password before enabling the rest of the app.
+- In Settings, expose a single editable OpenAI-compatible base URL and a connection test that sends a short synthetic prompt. Match the URL to a deployment-configured endpoint, save its key, and resolve the model ID and optional token server-side. The API sends that model ID to `/chat/completions` under the configured base URL and receives complete replies in v1.
+- Validate each outbound destination server-side against the deployment allowlist. Configure approved scheme, host, port, and base path. Disable redirects and restrict the chat client's network access to approved destinations. Keep the cloud metadata service and other unapproved destinations out of reach.
+- Store any bearer token in a backend deployment secret associated with that endpoint. Use a bounded timeout and input size. Keep credentials, prompts, and raw log context out of application request logs.
+
+## Acceptance checks
+
+1. From a fresh Compose volume, sign in locally as `admin / admin`, change the credentials, and verify the previous password fails. Verify that the cloud profile rejects the development default.
+2. Import the sample chronologically using the test scorer. Before retention runs, expect **6 committed batches, 16 raw input identities, 63,000 occurrences, and 9 distinct scoring requests** with one scoring configuration. Replay the archive and confirm the dashboard counts and scorer calls remain identical. Test a partial raw-input overlap and a new scoring configuration separately. Use a fixed test clock or explicitly disable purge for historical fixtures.
+3. From Next.js, combine a multi-day or multi-month UTC range with Kubernetes source filters and verify that totals, chart, and log details agree. Change an alert rule and verify one captured digest for new incidents and no repeated digest for the same open issue.
+4. Test chat with the stub and then with the configured Mac-hosted model. Verify that Settings rejects an unapproved destination and that a failed LLM response leaves the conversation usable.
+5. Verify that SQLite retention removes expired counts and samples and preserves conversation history. Keep live SES delivery off during local testing.
+
+## References
+
+See the [layer contracts](layers.md) for model ownership and validation boundaries. Use the [evaluation catalog](../evals/cases.json) alongside the acceptance checks above.
+
+- [Docker Desktop container-to-host networking](https://docs.docker.com/desktop/features/networking/networking-how-tos/)
+- [OpenAI Chat Completions request format](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
+- [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+- [OWASP CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+- [OWASP outbound request safeguards](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)

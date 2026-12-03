@@ -1,0 +1,128 @@
+[
+  {
+    "id": "WEB-01",
+    "owner": "apps/web",
+    "setup": "The source fixture has prod/api/pod-a and staging/api/pod-b. Matching prod events occur at 00:00 and 00:01 UTC on Nov 1.",
+    "input": "Select prod and [2026-11-01T00:00Z, 2026-12-01T00:00Z). Open details and start chat from the selected template. Then reverse the dates.",
+    "expected": "Pod choices narrow to pod-a. The total and sum of chart bins are both 2. Details show the two prod events. Chat preserves the same range, source and template. Reversed dates produce a visible validation error."
+  },
+  {
+    "id": "API-01",
+    "owner": "backend/api",
+    "setup": "Authenticated session with access to dashboard reports.",
+    "input": "Request a valid UTC range. Repeat with from equal to to and with priority P5.",
+    "expected": "The valid request returns the scoped report. Both invalid requests produce client validation errors before a report query runs."
+  },
+  {
+    "id": "API-02",
+    "owner": "backend/api",
+    "setup": "Two active sessions for one account.",
+    "input": "Submit a password change without CSRF, then with CSRF and the wrong current password, then with CSRF and the correct current password.",
+    "expected": "The first two requests leave credentials and sessions intact. The third rotates the credentials and invalidates the other session. The old password fails at login."
+  },
+  {
+    "id": "WORKER-01",
+    "owner": "backend/worker",
+    "setup": "One valid queue reference points to a fresh batch with three events.",
+    "input": "Inject a commit failure on delivery one. Retry successfully and drop the acknowledgement. Deliver the same reference again.",
+    "expected": "Failed commit leaves zero new events and no acknowledgement. Successful commit precedes acknowledgement. Last delivery is acknowledged after checking its checkpoint. Final count is 3."
+  },
+  {
+    "id": "APP-01",
+    "owner": "backend/application",
+    "setup": "Raw object A at revision 1 is already claimed. B at revision 1 is fresh. The three incoming manifests have distinct full locations.",
+    "input": "Import M2 containing only A, M3 containing A and B, then M4 containing only B with two matching events.",
+    "expected": "M2 is skipped. M3 is held. Neither adds counts, claims B, or emits a digest. M4 imports both events and claims B once."
+  },
+  {
+    "id": "APP-02",
+    "owner": "backend/application",
+    "setup": "Template T already has a P1 assessment for model m1 and scoring set q1, and three historical events reference it.",
+    "input": "Import fresh inputs for T under m1/q1, then m1/q2, then m2/q2. The deterministic scorer returns P2 for each new configuration.",
+    "expected": "The first import reuses the assessment. The next two configurations cause one call each and create distinct assessments. The three historical events still report P1."
+  },
+  {
+    "id": "DOMAIN-01",
+    "owner": "backend/domain",
+    "setup": "Two pods run service web on stream stderr with normalized pattern 'HTTP 503'.",
+    "input": "Compare the template keys across pods, then compare 'HTTP 503' with 'HTTP 403' on the same service and stream.",
+    "expected": "Both pods have the same template key. The two HTTP status literals produce different keys."
+  },
+  {
+    "id": "DOMAIN-02",
+    "owner": "backend/domain",
+    "setup": "Default threshold is 5 in 5 event-time minutes. All events in each group are in the same minute and scope.",
+    "input": "Evaluate P1 with 4 events then 5, P2 with 5 under default then always-eligible with threshold 5, and P1 with 5 under muted.",
+    "expected": "Eligibility in order is false, true, false, true, false."
+  },
+  {
+    "id": "DB-01",
+    "owner": "backend/adapters",
+    "setup": "A migrated SQLite database has an open incident for template 7 in prod/payments.",
+    "input": "Attempt a second open incident for the same tuple. Open one in prod/orders, resolve the original, then open another in prod/payments.",
+    "expected": "The duplicate violates the open-incident unique constraint. The other namespace and the new incident after resolution both succeed."
+  },
+  {
+    "id": "DB-02",
+    "owner": "backend/adapters",
+    "setup": "A 31-day-old count and sample share a committed input. One chat message links to the sample. Another count and sample are one day old.",
+    "input": "Run expiry at a fixed clock with 30-day SQLite retention, then replay the old manifest.",
+    "expected": "Only the old count, sample and linked evidence disappear. The thread, message and raw-input claim persist. Replay leaves counts unchanged."
+  },
+  {
+    "id": "LOGAN-01",
+    "owner": "backend/adapters",
+    "setup": "One complete manifest references both files. Its template file defines batch-local ID 7.",
+    "input": "Decode one entry for template 7 at a known timestamp with original_text 'timeout'. Repeat with template 8 and with the entries file missing.",
+    "expected": "The valid entry retains event time, text and manifest source. An unknown template reference or missing paired file fails validation before any counts or raw-input claims are committed."
+  },
+  {
+    "id": "SCORE-01",
+    "owner": "backend/adapters",
+    "setup": "The inference fixture maps one supported model output to priority P2 and confidence 0.8.",
+    "input": "Map the valid output, then exercise malformed output with an unexpected tensor shape or mapped confidence 1.2.",
+    "expected": "The first result is a valid P2 assessment with confidence 0.8. Each malformed output fails the adapter contract and creates no assessment."
+  },
+  {
+    "id": "CHAT-01",
+    "owner": "backend/application",
+    "setup": "A user owns a scoped thread. The approved stub records calls and can return a timeout followed by a complete reply.",
+    "input": "Attempt to save an unapproved endpoint, then post a message using the approved endpoint during a timeout. Post again after the stub recovers.",
+    "expected": "The settings change is rejected without contacting the unapproved host. The failed turn is visible as an error. The same thread accepts the later reply and the stub sees only context within its scope."
+  },
+  {
+    "id": "DELIVERY-01",
+    "owner": "backend/adapters",
+    "setup": "One batch opens two newly qualifying incidents and the shared list contains ops@example.test.",
+    "input": "Run the local dispatcher after commit. Import another qualifying batch for the same two still-open incidents and dispatch again.",
+    "expected": "Exactly one captured digest lists both incidents and the snapshotted recipient. Its status becomes sent. The second batch creates no digest for those incidents. SES receives zero calls."
+  },
+  {
+    "id": "STORAGE-01",
+    "owner": "backend/adapters",
+    "setup": "The bucket fixture has two managed lifecycle rules and an unrelated rule. Local mode uses a recording storage client.",
+    "input": "Set raw retention to 10 days and processed retention to 20 days in each profile.",
+    "expected": "Cloud changes only the two managed rules to 10 and 20 days, preserving the unrelated rule. Local stores the settings and makes zero AWS calls."
+  },
+  {
+    "id": "LOCAL-01",
+    "owner": "deploy/compose",
+    "setup": "Start the explicit local profile with an empty writable SQLite volume and a read-only archive mount.",
+    "input": "Sign in with admin/admin, attempt dashboard access, rotate credentials, restart services and sign in again.",
+    "expected": "Web is reachable on loopback. Migration precedes API/worker readiness. Initial access requires rotation. The new credentials work after restart and the development seed does not overwrite them."
+  },
+  {
+    "id": "EKS-01",
+    "owner": "deploy/eks",
+    "setup": "Render cloud configuration using secret references; try a missing bootstrap password, the development default, and a unique password on separate fresh databases.",
+    "input": "Validate bootstrap behavior, routes, mounts, and workload identity for each configuration.",
+    "expected": "Cloud rejects missing and development passwords. The valid profile uses independent web and LLM pods, one backend pod with API and worker containers sharing its SQLite volume, one HTTPS origin, and workload IAM."
+  },
+  {
+    "id": "ACCEPT-01",
+    "owner": "evals",
+    "setup": "Fresh local volume, chronological downloaded archive, one scoring set and model version, deterministic scorer, and fixed clock before purge.",
+    "input": "Run the normal local import, record observations, then replay the entire archive unchanged.",
+    "expected": "First run yields 6 committed batches, 16 raw input identities, 63,000 occurrences and 9 distinct scoring requests. Replay leaves counts and cumulative scorer calls unchanged."
+  }
+]
