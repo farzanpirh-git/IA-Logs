@@ -106,7 +106,7 @@ export default function PatternDialog({
                       · {event.source.pod}
                     </summary>
                     <pre className="rounded-[7px] bg-[#eef3fa] p-2.5 font-mono text-[.85rem] wrap-anywhere whitespace-pre-wrap">
-                      {utc(event.timestamp)}Z service={detail.template.service}
+                      {utc(event.timestamp)}Z service={event.source.service} stream={event.source.logStream}
                       {"\n"}cluster={event.source.cluster} namespace=
                       {event.source.namespace} node={event.source.node} pod=
                       {event.source.pod} container={event.source.container}

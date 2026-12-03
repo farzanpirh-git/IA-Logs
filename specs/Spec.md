@@ -63,3 +63,7 @@ See the [layer contracts](layers.md) for model ownership and validation boundari
 - [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
 - [OWASP CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
 - [OWASP outbound request safeguards](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
+
+## Milestone 1 local profile
+
+Import the downloaded archive in run order with expiry disabled. Index every original event in SQLite for this milestone. Dashboard and detail queries can then apply the same exact UTC range, literal text search and minimum group rate to every Parquet line, including partial minutes. Keep minute counts for reconciliation. Report calls made by the scorer during each invocation independently of the number of stored assessments. The stub owns the fixed version `test-stub-v1`. In Milestone 3 the ONNX adapter must supply its own distinct artifact version when looking up or creating assessments. Preserve the original assessment on historical events.

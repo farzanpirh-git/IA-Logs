@@ -151,6 +151,13 @@
     "owner": "evals",
     "setup": "Fresh local volume, chronological downloaded archive, one scoring set and model version, deterministic scorer, and fixed clock before purge.",
     "input": "Run the normal local import, record observations, then replay the entire archive unchanged.",
-    "expected": "First run yields 6 committed batches, 16 raw input identities, 63,000 occurrences and 9 distinct scoring requests. Replay leaves counts and cumulative scorer calls unchanged."
+    "expected": "First run yields 6 committed batches, 16 raw input identities, 63,000 occurrences and 9 distinct scoring requests. Replay leaves counts and cumulative scorer calls unchanged. All nine assessments use test-stub-v1. The measured call deltas are 9 then 0."
+  },
+  {
+    "id": "M1-REPORT",
+    "owner": "backend/api and apps/web",
+    "setup": "The two downloaded logsynth runs are imported and credentials rotated.",
+    "input": "Query [2026-11-30T00:00Z, 2026-12-02T00:00Z), filter one pod, then open an event and page through detail. Search an original line and narrow the range to one second.",
+    "expected": "Unfiltered dashboard and chart each total 63000. A pod limits both totals and details. All events expose the manifest cluster, namespace, node, pod, container, service and stream mapping. An event at the inclusive boundary matches and an event at the exclusive boundary does not."
   }
 ]

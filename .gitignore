@@ -4,3 +4,4 @@ logs/
 *.jsonl
 *.ndjson
 *.log
+__pycache__/

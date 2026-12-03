@@ -1,0 +1,39 @@
+name: ia-logs
+x-backend: &backend
+  image: ia-logs-backend:m1
+  build:
+    context: ../..
+    dockerfile: backend/Dockerfile
+  environment:
+    IA_LOGS_PROFILE: local
+    SQLITE_PATH: /data/ia-logs.sqlite
+  volumes:
+    - sqlite:/data
+
+services:
+  init:
+    <<: *backend
+    command: python -m backend.adapters.database
+  worker:
+    <<: *backend
+    profiles: [import]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    volumes:
+      - sqlite:/data
+      - ../../logs:/archive:ro
+    command: python -m backend.worker.archive /archive
+  api:
+    <<: *backend
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    command: uvicorn backend.api.main:app --host 0.0.0.0 --port 8000 --no-access-log
+  web:
+    depends_on: [api]
+    build: ../../apps/web/frontend-app
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+volumes:
+  sqlite:

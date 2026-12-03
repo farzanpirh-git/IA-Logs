@@ -1,0 +1,8 @@
+**
+!backend/
+!backend/**
+!specs/
+!specs/schema.sql
+!evals/
+!evals/**
+**/__pycache__/
