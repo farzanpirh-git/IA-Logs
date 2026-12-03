@@ -1,1 +1,6 @@
 .DS_Store
+# Generated logs
+logs/
+*.jsonl
+*.ndjson
+*.log
