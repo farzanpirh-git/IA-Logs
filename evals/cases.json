@@ -159,5 +159,26 @@
     "setup": "The two downloaded logsynth runs are imported and credentials rotated.",
     "input": "Query [2026-11-30T00:00Z, 2026-12-02T00:00Z), filter one pod, then open an event and page through detail. Search an original line and narrow the range to one second.",
     "expected": "Unfiltered dashboard and chart each total 63000. A pod limits both totals and details. All events expose the manifest cluster, namespace, node, pod, container, service and stream mapping. An event at the inclusive boundary matches and an event at the exclusive boundary does not."
+  },
+  {
+    "id": "M2-SETTINGS",
+    "owner": "backend/api and apps/web",
+    "setup": "Local Compose with a rotated account and an approved chat test server.",
+    "input": "Edit username and email. Save 10/null/40 retention, us-east-1 sender, approved URL, and a changed scoring question list twice. Reload and restart. Test an unapproved URL and submit a protected write without CSRF.",
+    "expected": "The account and settings persist. Duplicate question saves keep one version. Invalid and unauthorized writes preserve prior settings. Only the chat base URL is editable for the LLM. The approved stub receives the synthetic test and no log data."
+  },
+  {
+    "id": "M2-ISSUE",
+    "owner": "backend/api and apps/web",
+    "setup": "Explicit test fixture with one open incident on an imported template.",
+    "input": "Open the issue and its triggering logs, try blank text, then resolve with a note and reload. Repeat resolution and read a missing ID.",
+    "expected": "Validation returns 422 for blank text. The note, actor and UTC resolution time persist. Repeat returns 409 and missing returns 404. No digest is sent."
+  },
+  {
+    "id": "M2-FILTERS",
+    "owner": "apps/web and backend/api",
+    "setup": "Both downloaded runs imported with test-stub-v1.",
+    "input": "In Next.js combine cluster, namespace, node, pod, container, service, observed priority, original-text search, and a one-minute UTC interval. Open and page the pattern.",
+    "expected": "The metric, sum of chart buckets, ranked row and detail total equal the independent Parquet count. Every displayed event matches the source, priority, text and inclusive-start exclusive-end time bounds."
   }
 ]

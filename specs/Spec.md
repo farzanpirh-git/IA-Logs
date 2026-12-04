@@ -67,3 +67,9 @@ See the [layer contracts](layers.md) for model ownership and validation boundari
 ## Milestone 1 local profile
 
 Import the downloaded archive in run order with expiry disabled. Index every original event in SQLite for this milestone. Dashboard and detail queries can then apply the same exact UTC range, literal text search and minimum group rate to every Parquet line, including partial minutes. Keep minute counts for reconciliation. Report calls made by the scorer during each invocation independently of the number of stored assessments. The stub owns the fixed version `test-stub-v1`. In Milestone 3 the ONNX adapter must supply its own distinct artifact version when looking up or creating assessments. Preserve the original assessment on historical events.
+
+## Milestone 2 local workspace
+
+The live Settings screen persists account details, retention periods, SES sender settings, the approved chat base URL and versioned log-scoring questions. The chat base URL is the sole editable chat-model setting. The deployment owns the approved endpoint, model ID and optional token. The connection test sends a synthetic prompt to that endpoint. Retention and email configuration can be saved locally without running expiry or delivery. Use the existing schema and preserve Milestone 1 users, sessions, events and assessments on upgrade.
+
+The live Issues screen lists stored incidents and records their resolution. For acceptance, explicitly load an open incident referencing an imported template into a test volume. Automatic incident creation, digest delivery, investigation chat and ONNX inference belong to later work.

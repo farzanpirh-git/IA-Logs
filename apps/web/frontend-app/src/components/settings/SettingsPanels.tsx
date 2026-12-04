@@ -5,7 +5,6 @@ import {
   getSettings,
   testChatEndpoint,
   updateChatEndpoint,
-  updateChatPrompt,
   updateEmailSettings,
   updateRetention,
   updateScoringQuestions,
@@ -49,7 +48,7 @@ export default function SettingsPanels() {
               >
                 <div>
                   <dt>S3 bucket</dt>
-                  <dd>{settings.storage.bucket}</dd>
+                  <dd>{settings.storage.bucket || "Not configured"}</dd>
                 </div>
                 <div>
                   <dt>Raw logs prefix</dt>
@@ -159,7 +158,7 @@ export default function SettingsPanels() {
         <div className={stack}>
           <Panel title="Chat LLM">
             <SettingsForm
-              save="Save chat model settings"
+              save="Save chat base URL"
               onSave={async (data) => {
                 return updateChatEndpoint({ baseUrl: value(data, "baseUrl") });
               }}
@@ -189,29 +188,6 @@ export default function SettingsPanels() {
               <small className={small}>
                 The API base URL configured for investigation chat.
               </small>
-            </SettingsForm>
-          </Panel>
-          <Panel title="Default chat prompt">
-            <SettingsForm
-              save="Save default instructions"
-              onSave={async (data) => {
-                return updateChatPrompt({
-                  instructions: value(data, "instructions"),
-                });
-              }}
-            >
-              <Label title="Instructions for future chats">
-                <textarea
-                  name="instructions"
-                  className={field}
-                  rows={5}
-                  defaultValue={settings.chatPrompt?.instructions ?? ""}
-                />
-                <small className={small}>
-                  Saved instructions are attached when a new investigation chat
-                  starts.
-                </small>
-              </Label>
             </SettingsForm>
           </Panel>
           <Panel title="Log-scoring questions">

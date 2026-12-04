@@ -15,6 +15,7 @@ import {
 } from "../ui";
 import { utc } from "./report";
 import type { ReportScope } from "@/types/logs.dto";
+import { config } from "@/lib/config";
 import { getLogDetail } from "@/services/logs.service";
 import { PageControls, ReadState, useRead } from "../ReadState";
 
@@ -120,14 +121,14 @@ export default function PatternDialog({
               <PageControls {...detail.events} change={setPage} />
             </details>
           )}
-          <div>
+          {config.useMocks && <div>
             <Link
               className={button}
               href={{ pathname: "/alerts", query: { pattern: templateId } }}
             >
               Manage alert policy
             </Link>
-          </div>
+          </div>}
         </div>
       )}
     </dialog>

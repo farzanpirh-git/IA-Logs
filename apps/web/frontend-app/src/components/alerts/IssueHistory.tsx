@@ -135,6 +135,7 @@ function IssueDetail({
         {resolved ? (
           <div className={item + " bg-[#f3f7fd]"}>
             <strong>Resolution</strong>
+            <p className={small}>Resolved {utc(issue.resolvedAt)} UTC · Account {issue.resolvedBy}</p>
             <p className="mt-[5px] whitespace-pre-wrap">
               {[issue.rootCause, issue.resolution].filter(Boolean).join(" ") ||
                 "No resolution notes."}
@@ -179,12 +180,12 @@ function IssueDetail({
   );
 }
 
-export default function IssueHistory() {
+export default function IssueHistory({ showDigests = false }: { showDigests?: boolean }) {
   const [digestPage, setDigestPage] = useState(1);
   const [incidentPage, setIncidentPage] = useState(1);
   const [selected, setSelected] = useState<string>();
   const [overrides, setOverrides] = useState<Record<string, Incident>>({});
-  const digests = useRead(String(digestPage), () =>
+  const digests = useRead(showDigests ? String(digestPage) : null, () =>
     getAlertDigests({ page: digestPage, pageSize: 10 }),
   );
   const incidents = useRead(String(incidentPage), () =>
@@ -198,7 +199,7 @@ export default function IssueHistory() {
 
   return (
     <div className={stack}>
-      <Panel title="Alert email history">
+      {showDigests && <Panel title="Alert email history">
         {digests.data ? (
           <div className={stack}>
             {digests.data.items.map((digest) => (
@@ -212,7 +213,7 @@ export default function IssueHistory() {
         ) : (
           <ReadState label="alert emails" {...digests} />
         )}
-      </Panel>
+      </Panel>}
       {issue ? (
         <IssueDetail
           key={issue.id}

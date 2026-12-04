@@ -48,3 +48,47 @@ dc down
 ```
 
 The HTTP check compares full and pod-filtered dashboard counts with chart buckets, checks event pagination and historical assessment references, and checks original-text and sub-minute filters. `dc down` stops this project and retains its SQLite volume. Reuse its project name to resume it.
+
+## Run Milestone 2 locally
+
+Upgrade the existing local project from the repository root. Its SQLite volume retains the current account and imported events.
+
+```sh
+WEB_PORT=3100 docker compose -f deploy/compose/compose.yaml up -d --build web
+docker compose -f deploy/compose/compose.yaml run --rm worker
+```
+
+Open [Settings](http://127.0.0.1:3100/settings) to edit your account, retention, SES sender, approved chat base URL and scoring questions. Sign in using your current credentials. A fresh local volume starts with admin/admin and requires a new password. In that form, Current password is the password used to sign in.
+
+Deployment configuration supplies CHAT_BASE_URL (default http://host.docker.internal:8080/v1), CHAT_MODEL_ID and optional CHAT_API_TOKEN. The UI accepts the approved URL and tests it with a short synthetic completion. Configure these variables before starting Compose to check your own server. The model ID and token stay on the API. ARCHIVE_BUCKET, RAW_PREFIX and PROCESSED_PREFIX supply read-only storage display values. When ARCHIVE_BUCKET is empty, the API displays the unique bucket recorded by imported batches.
+
+Use the archive dates in the Milestone 1 dashboard link and combine filters. Saved retention and SES settings are configuration for later expiry and delivery work. Issue resolution acts on stored incidents. The following isolated acceptance setup supplies one sample incident and an HTTP chat fixture.
+
+```sh
+export COMPOSE_PROJECT_NAME=ia-logs-m2-review
+export WEB_PORT=3104
+dc() { docker compose -f deploy/compose/compose.yaml -f evals/compose.m2.yaml "$@"; }
+dc build init web
+dc up -d web chat-fixture
+dc run --rm worker
+dc run --rm --no-deps worker python -m evals.m2_issue_fixture
+```
+
+Open [the isolated review workspace](http://127.0.0.1:3104/?preset=custom&from=2026-11-30T00%3A00&to=2026-12-02T00%3A00), rotate admin/admin, then save settings and resolve the issue under Alerts & Issues. Set the chat URL to http://chat-fixture:8080/v1 to exercise the synthetic connection check. Restart with `dc restart api web` and reload to confirm persistence. Replay with `dc run --rm worker` to confirm 6 batches, 63,000 events, 9 stored test-stub-v1 assessments and 0 calls during replay.
+
+For automated browser acceptance, use a fresh project from the setup above and stop before signing in. Install playwright-core in a temporary directory and make Chrome available. The browser test rotates credentials and edits the isolated account.
+
+```sh
+npm install --prefix /tmp/ia-logs-m2-browser playwright-core@1.63.0
+export NODE_PATH=/tmp/ia-logs-m2-browser/node_modules
+read -s "M2_TEST_PASSWORD?Choose a disposable test password (8+ characters): "
+export M2_TEST_PASSWORD
+node evals/check_m2_browser.cjs http://127.0.0.1:3104
+dc restart api web
+node evals/check_m2_browser.cjs http://127.0.0.1:3104 --verify
+dc run --rm worker
+dc run --rm --no-deps worker python -m unittest -v evals.test_m1_import
+dc down
+```
+
+Observed Milestone 2 checks on December 3, 2026 passed M2-SETTINGS, M2-ISSUE, M2-FILTERS, API-01/API-02 and the import regression cases APP-01, APP-02, LOGAN-01 and DOMAIN-01. The combined-filter fixture produced 2,101 matching events in a single UTC minute, independently counted from Parquet. The connection check used the synthetic HTTP fixture. The first import made 9 scoring calls and replay made 0. Chrome confirmed persisted settings and resolution after restart.

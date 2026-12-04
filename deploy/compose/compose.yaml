@@ -1,10 +1,10 @@
 name: ia-logs
 x-backend: &backend
-  image: ia-logs-backend:m1
+  image: ia-logs-backend:m2
   build:
     context: ../..
     dockerfile: backend/Dockerfile
-  environment:
+  environment: &backend-env
     IA_LOGS_PROFILE: local
     SQLITE_PATH: /data/ia-logs.sqlite
   volumes:
@@ -26,6 +26,14 @@ services:
     command: python -m backend.worker.archive /archive
   api:
     <<: *backend
+    environment:
+      <<: *backend-env
+      ARCHIVE_BUCKET: ${ARCHIVE_BUCKET:-}
+      RAW_PREFIX: ${RAW_PREFIX:-raw/logsynth/}
+      PROCESSED_PREFIX: ${PROCESSED_PREFIX:-processed/logan/}
+      CHAT_BASE_URL: ${CHAT_BASE_URL:-http://host.docker.internal:8080/v1}
+      CHAT_MODEL_ID: ${CHAT_MODEL_ID:-}
+      CHAT_API_TOKEN: ${CHAT_API_TOKEN:-}
     depends_on:
       init:
         condition: service_completed_successfully

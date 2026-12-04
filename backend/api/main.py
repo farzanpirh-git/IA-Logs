@@ -1,6 +1,5 @@
 from contextlib import closing
 from datetime import datetime
-import hmac
 import re
 import sqlite3
 from typing import Annotated, Literal
@@ -10,14 +9,16 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from backend.adapters.accounts import Accounts, digest, matches
+from backend.adapters.accounts import Accounts, matches
 from backend.adapters.database import connect, transaction
 from backend.adapters.reports import SQLiteReports
 from backend.application.reports import Report, dashboard, detail, utc
 
+from backend.api.sessions import BASE, COOKIE, csrf, signed_in
+from backend.api.workspace import router
+
 app = FastAPI()
-BASE = "/api/v1"
-COOKIE = "ia_session"
+app.include_router(router)
 
 
 @app.exception_handler(HTTPException)
@@ -48,24 +49,8 @@ def account(row):
                 mustChangePassword=bool(row["must_change_password"]))
 
 
-def csrf(token):
-    return digest("csrf:" + token)
-
-
 def session_response(token, row):
     return dict(account=account(row), csrfToken=csrf(token), expiresAt=utc(row["expires_at"]))
-
-
-def signed_in(request, store, *, write=False, workspace=False):
-    token = request.cookies.get(COOKIE, "")
-    row = store.session(token)
-    if not row:
-        raise HTTPException(401, "Sign in to continue.")
-    if write and not hmac.compare_digest(csrf(token).encode(), request.headers.get("X-CSRF-Token", "").encode()):
-        raise HTTPException(403, "Invalid CSRF token.")
-    if workspace and row["must_change_password"]:
-        raise HTTPException(403, "Change your password to open the workspace.")
-    return token, row
 
 
 def issue_response(request, response, session):

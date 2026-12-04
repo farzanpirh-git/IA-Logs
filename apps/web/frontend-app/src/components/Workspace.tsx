@@ -109,7 +109,7 @@ export default function Workspace({ children }: { children: ReactNode }) {
         ) : session ? (
           <Panel title="Change your password">
             <p className="mb-3 text-muted">
-              Choose a new password to open the workspace.
+              Enter the password you just signed in with, then choose a new password of at least 8 characters.
             </p>
             <AccountForm initial={session.account} forcePassword />
             <div className="mt-3">
