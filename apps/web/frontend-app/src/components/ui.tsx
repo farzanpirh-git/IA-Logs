@@ -74,7 +74,7 @@ export function Label({
 }
 
 export type Priority = "P1" | "P2" | "P3" | "P4";
-export function PriorityBadge({ level }: { level: Priority }) {
+export function PriorityBadge({ level, provisional = false }: { level: Priority; provisional?: boolean }) {
   const labels = { P1: "Critical", P2: "High", P3: "Medium", P4: "Low" };
   const colors = {
     P1: "bg-[#fbe7ed] text-[#9d2146]",
@@ -84,7 +84,7 @@ export function PriorityBadge({ level }: { level: Priority }) {
   };
   return (
     <span className={pill + " " + colors[level]}>
-      {level} · {labels[level]}
+      {level} · {level === "P4" && provisional ? "Provisional" : labels[level]}
     </span>
   );
 }

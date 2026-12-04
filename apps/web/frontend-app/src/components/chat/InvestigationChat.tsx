@@ -8,6 +8,7 @@ import {
   getChatThread,
   getChatThreads,
   sendChatMessage,
+  renameChatThread,
 } from "@/services/chat.service";
 import { getSettings } from "@/services/settings.service";
 import type { ChatThreadResponse, InvestigationScope } from "@/types/chat.dto";
@@ -126,6 +127,8 @@ export default function InvestigationChat({
   const [threadId, setThreadId] = useState<string>();
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState("");
   const [action, setAction] = useState<"new" | "send">("send");
   const write = useMutation();
   const templateIds = cleared
@@ -165,6 +168,7 @@ export default function InvestigationChat({
       .join(" · ");
 
   function reset() {
+    setRenaming(false);
     setThreadId(undefined);
     setDraft("");
     write.clear();
@@ -183,6 +187,7 @@ export default function InvestigationChat({
       selection = { kind: "dashboard", report, templateIds };
     }
     const detail = await createChatThread({ scope: selection });
+    setRenaming(false);
     setThreadId(detail.thread.id);
     if (page !== 1) setPage(1);
     else list.retry();
@@ -226,7 +231,34 @@ export default function InvestigationChat({
           >
             New chat
           </MutationButton>
+          {thread.data && !renaming && (
+            <button className={button} disabled={write.pending} onClick={() => {
+              setName(thread.data!.thread.title);
+              setRenaming(true);
+              write.clear();
+            }}>Rename chat</button>
+          )}
         </div>
+        {renaming && threadId && (
+          <form className={actions + " mb-3"} onSubmit={(event) => {
+            event.preventDefault();
+            void write.run(async () => {
+              await renameChatThread(threadId, name);
+              setRenaming(false);
+              thread.retry();
+              list.retry();
+              return "Chat name saved.";
+            });
+          }}>
+            <label className="flex flex-col gap-1">Chat name
+              <input className={field} value={name} maxLength={120} required
+                disabled={write.pending} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <MutationButton pending={write.pending} disabled={!name.trim()}>Save name</MutationButton>
+            <button type="button" className={button} disabled={write.pending}
+              onClick={() => { setRenaming(false); write.clear(); }}>Cancel</button>
+          </form>
+        )}
         <div
           aria-live="polite"
           className="flex max-h-[390px] min-h-[225px] flex-col gap-3 overflow-auto px-px pt-[3px] pb-2"
@@ -319,6 +351,7 @@ export default function InvestigationChat({
                     className={textButton}
                     disabled={write.pending}
                     onClick={() => {
+                      setRenaming(false);
                       setThreadId(itemData.id);
                       setDraft("");
                       write.clear();
@@ -326,6 +359,7 @@ export default function InvestigationChat({
                   >
                     {itemData.title}
                   </button>
+                  <small className={small + " block mt-1"}>{utc(itemData.createdAt)} UTC</small>
                   {itemData.incident?.resolution && (
                     <p className="mt-[5px]">
                       <small className={small}>

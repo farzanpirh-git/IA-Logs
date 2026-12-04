@@ -71,6 +71,7 @@ export default function PatternTable({
               ({
                 template: pattern,
                 priority,
+                provisional,
                 firstObservedAt,
                 lastObservedAt,
                 eventCount,
@@ -87,7 +88,7 @@ export default function PatternTable({
                     />
                   </td>
                   <td>
-                    <PriorityBadge level={priority} />
+                    <PriorityBadge level={priority} provisional={provisional} />
                   </td>
                   <td className="max-w-[360px] whitespace-normal">
                     <button

@@ -73,3 +73,25 @@ Import the downloaded archive in run order with expiry disabled. Index every ori
 The live Settings screen persists account details, retention periods, SES sender settings, the approved chat base URL and versioned log-scoring questions. The chat base URL is the sole editable chat-model setting. The deployment owns the approved endpoint, model ID and optional token. The connection test sends a synthetic prompt to that endpoint. Retention and email configuration can be saved locally without running expiry or delivery. Use the existing schema and preserve Milestone 1 users, sessions, events and assessments on upgrade.
 
 The live Issues screen lists stored incidents and records their resolution. For acceptance, explicitly load an open incident referencing an imported template into a test volume. Automatic incident creation, digest delivery, investigation chat and ONNX inference belong to later work.
+
+## Milestone 3 local scoring, alerts and investigation
+
+Use Kev Q4 from onnx-community/kev-0.6b-ONNX at revision 5a827091b3d58fe4fdfc02a5a5b2ce364047d678. The reference script supplies delimiter encoding, six risk options, softmax selection and weighted risk/confidence calculation. Score stable service, stream and normalized pattern only. Exclude occurrence counts, observation times and pod identities from model input. Apply count/window decisions exclusively in alert evaluation. Give this preprocessing and mapping its own model version. Scoring question edits create a new scoring-set version. Inference errors fail the batch visibly, with no successful checkpoint or fallback priority. Confidence is the reference's weighted total divided by 100. Preserve immutable historical assessments.
+
+Evaluate exact event-time sliding windows independently per template, cluster and namespace after accepted import. The rightmost event is included and the event exactly one window earlier is excluded. Default P1, always-eligible and muted policies govern qualification. Commit new incidents and one batch digest with the import, snapshot recipients, and suppress repeat digests for an open incident. With no recipients, keep the incident and omit the digest. Local delivery writes a deterministic message file per digest and marks it sent. Restart/retry reuses that file.
+
+Chat uses the approved deployment URL and server-side model ID gemma-3-1b-it. Snapshot the report or incident scope and prompt at thread creation. Bound log evidence and conversation context for the model's context limit. Treat evidence as untrusted data, request short replies distinguishing observations and possible causes, and link the supplied events. Store both messages only after a successful completion. Enforce thread ownership and serialize concurrent turn commits optimistically. A failed completion leaves the thread usable for retry.
+
+## Settings wording and chat defaults
+
+At local initialization, replace only the exact bootstrap scoring placeholder with a new version containing the Kev defaults. Preserve historical scoring sets and assessments. Existing custom question sets remain active. Admins edit question wording while IDs, order and weights remain fixed. A save versions changed wording and affects future assessments only.
+
+Settings includes an independently saved Default chat instructions field under Chat LLM. New threads snapshot the app instructions combined with the current admin instructions. Previously created threads retain their original prompt records.
+
+## Calendar chart dates
+
+Scopes from seven through 31 days display daily UTC buckets so events on November 30 and December 1 appear on their actual days, including Last 7 days. Dates with events remain labeled when at most four buckets contain events. The downloaded archive contains November 30 and December 1, 2026 timestamps. Preserve those event timestamps and all approved assessments.
+
+## Investigation names
+
+Name new investigations with a short part of the selected log and its service. Make existing generic history names descriptive, preserving custom names. Users can rename their own chats with 1–120 characters, save across reloads, or cancel without changes. Show creation time in history to distinguish repeated investigations of the same log.

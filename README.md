@@ -92,3 +92,109 @@ dc down
 ```
 
 Observed Milestone 2 checks on December 3, 2026 passed M2-SETTINGS, M2-ISSUE, M2-FILTERS, API-01/API-02 and the import regression cases APP-01, APP-02, LOGAN-01 and DOMAIN-01. The combined-filter fixture produced 2,101 matching events in a single UTC minute, independently counted from Parquet. The connection check used the synthetic HTTP fixture. The first import made 9 scoring calls and replay made 0. Chrome confirmed persisted settings and resolution after restart.
+
+## Run Milestone 3 locally
+
+The real scorer uses Kev Q4 pinned to revision `5a827091b3d58fe4fdfc02a5a5b2ce364047d678`. The implementation derives its delimiter encoding and decision mapping from the supplied `incident_risk_confidence.py`. Model input contains service, stream and normalized pattern. Occurrence counts and event-time windows are evaluated by alert rules. The model version is `kev-q4-5a827091-template-v1`, distinct from `test-stub-v1`. The ten reference questions retain their weights. Question wording edits preserve the active question IDs, order and weights. Legacy custom string sets retain their prior effective weights.
+
+Use a fresh project name for a separate real-scoring database. Models download into its named cache volume.
+
+```sh
+export COMPOSE_PROJECT_NAME=ia-logs-m3-review
+export WEB_PORT=3105
+export CHAT_BASE_URL=http://host.docker.internal:8081/v1
+export CHAT_MODEL_ID=gemma-3-1b-it
+dc() { docker compose -f deploy/compose/compose.yaml "$@"; }
+
+dc build init web
+dc up -d web
+dc run --rm worker python -m backend.worker.archive /archive --scorer kev --reference-questions
+dc run --rm worker python -m backend.worker.archive /archive --scorer kev --reference-questions
+dc run --rm --no-deps worker python -m unittest -v evals.test_m1_import evals.test_m3
+```
+
+First import measured 6 batches, 16 raw inputs, 63,000 events, 9 assessments and 9 inference calls. Replay measured the same totals with 0 calls. All nine results were provisional P4, null risk score and confidence 0.0 because none of the answers met the reference's .65 known-evidence criterion. Count-dependent demo rules from the reference are excluded from cached scoring. Inference failures report the manifest, error and call count and leave that batch uncommitted. The regression suite injects malformed output and an inference failure to check this path.
+
+The deterministic scorer remains selectable with `--scorer test` or `SCORER=test`. Replaying a committed batch preserves its historical assessment. To measure a different scorer on the full archive, use another project/volume. Changing scoring questions applies to fresh imports and retains prior assessments.
+
+Open Settings in the review workspace, rotate admin/admin, save the approved Gemma base URL and click Test connection. Open [the archive dashboard](http://127.0.0.1:3105/?preset=custom&from=2026-11-30T00%3A00&to=2026-12-02T00%3A00), select a pattern, and choose Investigate in Chat. The backend snapshots scope and prompt, supplies bounded evidence, and commits a complete turn. Reload and open the entry in Related chat history. The UI exposes only the base URL for LLM configuration.
+
+The host URL was verified from FastAPI. If host networking is unavailable, attach the running Gemma container to the review network and restart the API with the container URL:
+
+```sh
+docker network connect ia-logs-m3-review_default ia-logs-gemma-chat
+CHAT_BASE_URL=http://ia-logs-gemma-chat:8080/v1 dc up -d api
+```
+
+Save the new approved URL in Settings. Deployment configuration resolves the model ID and optional token. Chat replies are advisory. A measured Gemma reply distinguished observations from a possible cause but confused a pod name with a container name. Evidence links retain the actual source metadata for inspection.
+
+### Local digest acceptance
+
+Alert rules and recipients are live in Alerts & Issues. Default applies to P1. Always eligible can qualify any priority, and muted suppresses qualification. A preview writes nothing. Imports evaluate exact event-time windows and enqueue one digest for newly opened issues. The dispatcher captures messages under `/data/captured-emails/digest-ID.json`. Capture retries reuse the same file.
+
+Use another fresh project for the synthetic alert fixture. This fixture returns P2 from a deterministic scorer so alert behavior is reproducible.
+
+```sh
+export COMPOSE_PROJECT_NAME=ia-logs-m3-alert-review
+export WEB_PORT=3106
+dc up -d --build web
+dc run --rm --no-deps worker python -m evals.m3_alert_fixture initial
+```
+
+Open [the alert review UI](http://127.0.0.1:3106/alerts), rotate admin/admin, add ops@example.test, set template 1 to Always eligible at 5 events within 5 minutes, and set template 2 to Muted. Then run:
+
+```sh
+dc run --rm --no-deps worker python -m evals.m3_alert_fixture qualifying
+dc run --rm --no-deps worker python -m backend.worker.dispatch
+dc run --rm --no-deps worker python -m evals.m3_alert_fixture repeat
+dc run --rm --no-deps worker python -m backend.worker.dispatch
+dc exec -T api cat /data/captured-emails/digest-1.json
+```
+
+Measured results were 1 incident and 1 digest after qualification, 1 captured message, then the same 1 incident and 1 digest after another fresh qualifying batch, followed by 0 captures. The muted template created no incident. The browser displayed the sent digest and its recipient snapshot. The regression suite also deletes the recipient and confirms the original snapshot survives.
+
+### Browser checks
+
+The browser checks require Chrome and playwright-core, as in Milestone 2. Use a fresh review volume and set M3_TEST_PASSWORD to a disposable password before running the first check. The script rotates admin/admin.
+
+```sh
+export NODE_PATH=/tmp/ia-logs-m2-browser/node_modules
+read -s "M3_TEST_PASSWORD?Choose a disposable test password (8+ characters): "
+export M3_TEST_PASSWORD
+node evals/check_m3_browser.cjs http://127.0.0.1:3105
+docker compose -p ia-logs-m3-review -f deploy/compose/compose.yaml restart api web
+node evals/check_m3_browser.cjs http://127.0.0.1:3105 --verify
+```
+
+The browser script checks live Gemma, saved alert overrides, preview, recipient persistence and scoped conversation history. For the separate synthetic alert volume, `check_m3_alerts_browser.cjs` configures rules before fixture qualification, and its `--verify` mode checks the sent digest afterward. Use that script in place of manually configuring the alert review UI.
+
+Milestone 3 verification used real Kev for the archive and real Gemma for connection, scoped replies and persisted history. Alert acceptance used the deterministic synthetic P2 fixture. Chat failure/retry and ownership tests used a recording completion double. Nine regression tests passed, along with Next.js production build and lint. AWS deployment remains a later milestone.
+
+### Settings question wording and default chat instructions
+
+Settings now loads the scorer's actual questions from FastAPI. The local bootstrap placeholder is upgraded to a new scoring-set version. Existing custom sets stay active. Each question has its own wording field with a read-only ID and weight. Save scoring questions versions a changed set for future imports. Existing assessment rows and priorities keep their original scoring-set references.
+
+Default chat instructions has its own Save button under Chat LLM. New investigations snapshot these instructions alongside the app instructions. Existing investigations retain their original prompt records. The field accepts up to 800 characters within the existing chat context budget. The base URL and Test connection controls continue to operate independently.
+
+Verify at [Settings on port 3100](http://127.0.0.1:3100/settings). Edit one wording, save and reload. Save a chat instruction, reload, then start a New chat and expand Instructions for this chat. Changes apply to future assessments and chats.
+
+The additive schema version 2 migration adds prompt ownership metadata while preserving historical prompt IDs and text. Settings verification passed 14 regression tests and browser save/reload/new-chat checks. Full-row comparisons confirmed all nine existing assessments in each local database, existing thread prompts, events and digests were preserved. Temporary browser-test wording and chat defaults were restored after verification.
+
+```sh
+docker compose -f deploy/compose/compose.yaml run --rm --no-deps worker \
+  python -m unittest -v evals.test_settings evals.test_m1_import evals.test_m3
+```
+
+
+### Main dashboard chart
+
+The temporary port 3101 Kev preview has been retired. Run the main application on port 3100. Month-long ranges use daily UTC buckets. The supplied archive has 3,000 events on November 30, 2026 and 60,000 on December 1, 2026. Hover a chart bar to inspect its complete UTC bucket range.
+
+### Investigation names
+
+New chats use a short log excerpt and service, such as `apache · AH01102: error reading status line…`. Existing generic dashboard titles display the same descriptive names; empty scopes show the service and UTC range. History includes creation time. Open a chat, choose **Rename chat**, enter 1–120 characters, and choose **Save name** or **Cancel**. Saved names persist after reload. Naming does not call an LLM or change log assessments, messages, scope or instructions.
+
+```sh
+docker compose -f deploy/compose/compose.yaml run --rm --no-deps worker \
+  python -m unittest -v evals.test_chat_names evals.test_settings evals.test_report_calendar
+```

@@ -19,6 +19,10 @@ from backend.api.workspace import router
 
 app = FastAPI()
 app.include_router(router)
+from backend.api.alerts import router as alerts_router
+from backend.api.chat import router as chat_router
+app.include_router(alerts_router)
+app.include_router(chat_router)
 
 
 @app.exception_handler(HTTPException)

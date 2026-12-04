@@ -15,7 +15,6 @@ import {
 } from "../ui";
 import { utc } from "./report";
 import type { ReportScope } from "@/types/logs.dto";
-import { config } from "@/lib/config";
 import { getLogDetail } from "@/services/logs.service";
 import { PageControls, ReadState, useRead } from "../ReadState";
 
@@ -61,19 +60,22 @@ export default function PatternDialog({
         <div className={stack}>
           <section className={item + " bg-[#f3f7fd]"}>
             <div className={actions}>
-              {detail.row && <PriorityBadge level={detail.row.priority} />}
+              {detail.row && <PriorityBadge level={detail.row.priority} provisional={detail.row.provisional} />}
               <small className={small}>{detail.template.service}</small>
             </div>
             <h3 className="text-base font-bold">
               {detail.template.normalizedPattern}
             </h3>
-            <p className="mt-[5px]">
-              {
-                detail.assessments.find(
-                  (item) => item.priority === detail.row?.priority,
-                )?.reason
-              }
-            </p>
+            {detail.assessments.map((assessment) => (
+              <div key={assessment.id} className="mt-2">
+                <p>{assessment.reason}</p>
+                <p className={small}>
+                  Model <span className="font-mono">{assessment.modelVersion}</span>
+                  {" · "}Scoring set {assessment.scoringSetVersion}
+                  {" · "}Confidence {assessment.confidence === null ? "unavailable" : (assessment.confidence * 100).toFixed(1) + "%"}
+                </p>
+              </div>
+            ))}
             <small className={small}>
               {detail.row ? (
                 <>
@@ -121,14 +123,14 @@ export default function PatternDialog({
               <PageControls {...detail.events} change={setPage} />
             </details>
           )}
-          {config.useMocks && <div>
+          <div>
             <Link
               className={button}
               href={{ pathname: "/alerts", query: { pattern: templateId } }}
             >
               Manage alert policy
             </Link>
-          </div>}
+          </div>
         </div>
       )}
     </dialog>

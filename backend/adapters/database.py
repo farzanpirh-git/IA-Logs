@@ -34,16 +34,22 @@ def initialize():
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version == 0:
             db.executescript(SCHEMA.read_text())
-        elif version != 1:
+            version = 1
+        if version == 1:
+            migration = Path(__file__).with_name("migrations") / "002_chat_prompt_kind.sql"
+            db.executescript(migration.read_text())
+            version = 2
+        if version == 2:
+            migration = Path(__file__).with_name("migrations") / "003_chat_title_custom.sql"
+            db.executescript(migration.read_text())
+        elif version != 3:
             raise ValueError(f"Unsupported schema version {version}")
         with transaction(db, write=True):
             if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
                 db.execute("INSERT INTO users(username,password_hash) VALUES ('admin',?)",
                            (passwords.hash("admin"),))
-            db.execute("""INSERT OR IGNORE INTO scoring_sets(version,questions_json)
-                          VALUES (1,'["What is the operational priority of this log pattern?"]')""")
-            db.execute("""UPDATE app_settings SET active_scoring_set_id=(SELECT id FROM scoring_sets WHERE version=1)
-                          WHERE active_scoring_set_id IS NULL""")
+            from backend.adapters.settings import SQLiteSettings
+            SQLiteSettings(db).initialize_questions()
 
 
 if __name__ == "__main__":

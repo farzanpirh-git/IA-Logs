@@ -73,6 +73,20 @@ export async function getChatThread(id: EntityId): Promise<ChatThreadResponse> {
   );
 }
 
+export async function renameChatThread(id: EntityId, title: string): Promise<ChatThreadResponse> {
+  if (!config.useMocks)
+    return httpClient.patch("/chat/threads/" + encodeURIComponent(id), { title });
+  await simulateNetworkDelay();
+  requireMockWorkspace();
+  const trimmed = title.trim();
+  if (!trimmed || trimmed.length > 120) invalid("Enter a name between 1 and 120 characters.");
+  return updateMockStore((state) => {
+    const detail = state.threads.find(({ thread }) => thread.id === id) ?? missing("Investigation");
+    detail.thread.title = trimmed;
+    return detail;
+  });
+}
+
 function evidenceFor(scope: InvestigationScope, incidents: Incident[]) {
   if (scope.kind === "incident") {
     const incident =

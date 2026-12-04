@@ -44,6 +44,7 @@ export default function VolumeChart({
     4,
     ...bins.map((bin) => Math.ceil(bin.reduce((a, b) => a + b, 0) / 20) * 20),
   );
+  const sparseDaily = step >= 1440 && bins.filter((bin) => bin.some((count) => count > 0)).length <= 4;
   const unit = step >= 1440 ? "day" : step >= 60 ? "hour" : "minute";
   const labelStride = Math.max(1, Math.ceil(bins.length / 6));
   return (
@@ -84,6 +85,10 @@ export default function VolumeChart({
           <div className="mb-[18px] flex items-end justify-around border-b border-line bg-[repeating-linear-gradient(to_top,#e7eef7_0_1px,transparent_1px_25%)]">
             {bins.map((bin, index) => {
               const time = times[index];
+              const end = utc(new Date(
+                Date.parse(report!.buckets[index].startAt) + report!.intervalSeconds * 1000,
+              ).toISOString());
+              const hasEvents = bin.some((count) => count > 0);
               return (
                 <div
                   key={index}
@@ -95,7 +100,7 @@ export default function VolumeChart({
                     className="absolute inset-0 size-full"
                   >
                     <title>
-                      {time +
+                      {time + " to " + end +
                         " UTC · " +
                         bin.map((n, i) => ranks[i] + " " + n).join(", ")}
                     </title>
@@ -110,11 +115,11 @@ export default function VolumeChart({
                       />
                     ))}
                   </svg>
-                  {index % labelStride === 0 && (
+                  {(index % labelStride === 0 || (sparseDaily && hasEvents)) && (
                     <span
-                      className={`absolute top-full left-1/2 -translate-x-1/2 pt-1 whitespace-nowrap group-last:right-0 group-last:left-auto group-last:translate-x-0 max-[650px]:text-[.63rem] ${index % (2 * labelStride) ? "@max-[30rem]:hidden" : ""}`}
+                      className={`absolute top-full left-1/2 -translate-x-1/2 pt-1 whitespace-nowrap group-last:right-0 group-last:left-auto group-last:translate-x-0 max-[650px]:text-[.63rem] ${!hasEvents && index % (2 * labelStride) ? "@max-[30rem]:hidden" : ""}`}
                     >
-                      {minutes >= 1440 ? time.slice(0, 10) : time.slice(11, 16)}
+                      {minutes >= 1440 ? time.slice(5, 10) : time.slice(11, 16)}
                     </span>
                   )}
                 </div>

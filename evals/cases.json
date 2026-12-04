@@ -180,5 +180,61 @@
     "setup": "Both downloaded runs imported with test-stub-v1.",
     "input": "In Next.js combine cluster, namespace, node, pod, container, service, observed priority, original-text search, and a one-minute UTC interval. Open and page the pattern.",
     "expected": "The metric, sum of chart buckets, ranked row and detail total equal the independent Parquet count. Every displayed event matches the source, priority, text and inclusive-start exclusive-end time bounds."
+  },
+  {
+    "id": "M3-SCORE",
+    "owner": "backend/adapters",
+    "setup": "Local Compose Milestone 3 fixtures and downloaded archive.",
+    "input": "Import real archive using pinned Kev in a separate fresh volume; replay. Force malformed inference output.",
+    "expected": "6 batches, 63000 events, 9 real calls then 0, model version distinct from test-stub-v1, confidence within 0\u20131. Error rolls back affected batch and reports failure."
+  },
+  {
+    "id": "M3-ALERT",
+    "owner": "backend/application",
+    "setup": "Local Compose Milestone 3 fixtures and downloaded archive.",
+    "input": "Import fresh qualifying events with recipient, muted template and repeated open issue; dispatch twice.",
+    "expected": "One captured digest for new issue, no muted incident, no repeated digest for open issue, recipient snapshot survives deletion."
+  },
+  {
+    "id": "M3-CHAT",
+    "owner": "backend/api and apps/web",
+    "setup": "Local Compose Milestone 3 fixtures and downloaded archive.",
+    "input": "Save approved Gemma URL, test connection, start scoped investigation, send and reload history. Test wrong owner and failed completion.",
+    "expected": "Real Gemma responds using scoped evidence, history persists, wrong owner returns 404, failures leave thread usable."
+  },
+  {
+    "id": "M3-PREVIEW",
+    "owner": "apps/web and backend/api",
+    "setup": "The temporary port 3101 preview has been retired. Shared assessment provenance display remains in the main app.",
+    "input": "Inspect the main deployment, then inspect a provisional assessment in an isolated fixture.",
+    "expected": "Only port 3100 is deployed for the main app. Provisional fixture details still expose the stored reason, model version and confidence."
+  },
+  {
+    "id": "SETTINGS-QUESTIONS",
+    "owner": "backend/api and apps/web",
+    "setup": "Existing database with nine immutable assessments and a bootstrap placeholder, plus a separate valid custom-set fixture.",
+    "input": "Initialize, load Settings, edit one wording and save twice. Attempt a blank item and a changed count. Import a fresh template with a scoring double.",
+    "expected": "Placeholder becomes a new default version with canonical IDs and weights. Valid custom data remains active. Wording edits preserve IDs/order/weights and persist on reload. Identical save is idempotent. Invalid writes return 422. Future scoring sees the saved wording and weights. All original assessment rows stay identical, with no scoring calls from saves."
+  },
+  {
+    "id": "SETTINGS-CHAT-PROMPT",
+    "owner": "backend/api and apps/web",
+    "setup": "One existing investigation with its prompt snapshot.",
+    "input": "Save default chat instructions, reload Settings, create a new chat, change instructions again and inspect both chats. Save empty instructions and test the length bound.",
+    "expected": "New chat includes app instructions and the saved admin wording. Existing chats preserve exact prompt IDs and text. Empty clears the admin addition for future chats. Saving instructions leaves endpoint configuration and assessments intact."
+  },
+  {
+    "id": "REPORT-CALENDAR",
+    "owner": "backend/application and apps/web",
+    "setup": "Month-long UTC scope containing the November 30 and December 1, 2026 archive.",
+    "input": "Read 7-day and 30-day scopes starting at a non-midnight time, then restrict the scope within a day. Check labels for populated November 30 and December 1 buckets in Last 7 days.",
+    "expected": "Daily buckets begin at midnight UTC and show 3000 events on 2026-11-30 and 60000 on 2026-12-01. Sum equals matchingEvents. Exact partial-day filtering remains inclusive-start/exclusive-end. Tooltips show full date-time ranges."
+  },
+  {
+    "id": "CHAT-NAME",
+    "owner": "backend/application, backend/api and apps/web",
+    "setup": "Temporary SQLite with Apache AH01102 and two accounts.",
+    "input": "Create selected-pattern and empty-scope chats; inspect legacy generic and custom titles. Rename, reload, cancel, repeat, submit blank/121-character titles, try another account and missing CSRF.",
+    "expected": "Service plus short log excerpt or UTC scope fallback; <=120 characters. Saved name persists in detail/history. Invalid input 422, foreign/missing thread 404, missing CSRF 403. No changes to messages, scope, prompt, assessments or alerts. UI Save/Cancel and error states work."
   }
 ]

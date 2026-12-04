@@ -46,7 +46,14 @@ export interface UpdateScoringQuestionsRequest {
   questions: string[];
 }
 
+export interface ScoringQuestionDefinition {
+  id: string;
+  question: string;
+  weight: number;
+}
+
 export interface ScoringQuestions extends UpdateScoringQuestionsRequest {
+  definitions?: ScoringQuestionDefinition[];
   id: EntityId;
   version: number;
 }

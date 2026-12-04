@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Callable, Protocol
 
 from backend.domain.logs import Source
+from backend.application.scoring import Assessment
 
 
 @dataclass(frozen=True)
@@ -25,10 +26,11 @@ class Batch:
 class Scorer(Protocol):
     model_version: str
 
-    def score(self, service: str, stream: str, pattern: str, questions: list[str]) -> tuple[str, str]: ...
+    def score(self, service: str, stream: str, pattern: str, questions: list[str], weights: list[float] | None = None) -> Assessment: ...
 
 
 class ImportStore(Protocol):
+    def prepare(self, batch: Batch, source: Source, scorer: Scorer) -> None: ...
     def transaction(self) -> AbstractContextManager: ...
     def checkpoint(self, manifest: Manifest) -> str | None: ...
     def claimed(self, manifest: Manifest) -> int: ...
@@ -41,6 +43,8 @@ def import_batch(manifest: Manifest, decode: Callable[[], Batch], store: ImportS
     if store.checkpoint(manifest):
         return "checkpoint"
     batch = decode()
+    if not store.claimed(manifest):
+        store.prepare(batch, manifest.source, scorer)
     with store.transaction():
         if store.checkpoint(manifest):
             return "checkpoint"

@@ -41,6 +41,10 @@ class ScoringQuestions(Body):
     questions: list[str]
 
 
+class ChatInstructions(Body):
+    instructions: str = Field(max_length=800)
+
+
 class Resolution(Body):
     status: Literal["resolved"]
     resolution: NonBlank
@@ -87,11 +91,17 @@ def set_email(request: Request, body: Email):
 
 @router.put("/settings/scoring-questions")
 def set_questions(request: Request, body: ScoringQuestions):
-    questions = [entry.strip() for entry in body.questions if entry.strip()]
     with workspace(request, write=True) as (db, _):
-        if not questions:
-            raise HTTPException(422, "Enter at least one scoring question.")
-        return SQLiteSettings(db).save_questions(questions)
+        try:
+            return SQLiteSettings(db).save_questions(body.questions)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+
+
+@router.put("/settings/chat-prompt")
+def set_chat_instructions(request: Request, body: ChatInstructions):
+    with workspace(request, write=True) as (db, _):
+        return SQLiteSettings(db).save_chat_prompt(body.instructions)
 
 
 @router.put("/settings/chat-endpoint")

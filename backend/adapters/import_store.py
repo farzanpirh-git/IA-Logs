@@ -2,11 +2,14 @@ from dataclasses import astuple
 import json
 
 from backend.adapters.database import transaction
+from backend.domain.scoring_questions import definitions
 
 
 class SQLiteImportStore:
     def __init__(self, db):
         self.db = db
+        self.prepared = {}
+        self.scoring_set = None
 
     def transaction(self):
         return transaction(self.db, write=True)
@@ -31,22 +34,38 @@ class SQLiteImportStore:
             VALUES (?,?,?,?,?,?,?)""", (source_id, manifest.run, manifest.producer_id, manifest.bucket,
                                         manifest.key, status, count)).lastrowid
 
+    def prepare(self, batch, source, scorer):
+        scoring_set, questions = self.db.execute("""SELECT s.id,s.questions_json FROM app_settings c
+            JOIN scoring_sets s ON s.id=c.active_scoring_set_id WHERE c.id=1""").fetchone()
+        items = definitions(json.loads(questions))
+        wording = [item["question"] for item in items]
+        weights = [item["weight"] for item in items]
+        self.scoring_set = scoring_set
+        self.prepared = {}
+        for pattern in set(batch.patterns.values()):
+            existing = self.db.execute("""SELECT a.id FROM assessments a JOIN log_groups g ON g.id=a.group_id
+                WHERE (g.service,g.log_stream,g.normalized_pattern,a.scoring_set_id,a.model_version)=(?,?,?,?,?)""",
+                (source.service, source.log_stream, pattern, scoring_set, scorer.model_version)).fetchone()
+            if not existing:
+                self.prepared[pattern] = scorer.score(source.service, source.log_stream, pattern, wording, weights)
+
     def assessment(self, source, pattern, scorer):
+        active = self.db.execute("SELECT active_scoring_set_id FROM app_settings WHERE id=1").fetchone()[0]
+        if active != self.scoring_set:
+            raise RuntimeError("Scoring questions changed during inference; retry import")
         key = (source.service, source.log_stream, pattern)
         self.db.execute("""INSERT INTO log_groups(service,log_stream,normalized_pattern)
                            VALUES (?,?,?) ON CONFLICT DO NOTHING""", key)
         group, = self.db.execute("""SELECT id FROM log_groups WHERE
             (service,log_stream,normalized_pattern)=(?,?,?)""", key).fetchone()
-        scoring_set, questions = self.db.execute("""SELECT s.id,s.questions_json FROM app_settings c
-            JOIN scoring_sets s ON s.id=c.active_scoring_set_id WHERE c.id=1""").fetchone()
-        identity = (group, scoring_set, scorer.model_version)
+        identity = (group, active, scorer.model_version)
         existing = self.db.execute("""SELECT id FROM assessments WHERE
             (group_id,scoring_set_id,model_version)=(?,?,?)""", identity).fetchone()
         if existing:
             return existing[0]
-        priority, reason = scorer.score(*key, json.loads(questions))
-        return self.db.execute("""INSERT INTO assessments(group_id,scoring_set_id,model_version,priority,reason)
-            VALUES (?,?,?,?,?)""", (*identity, priority, reason)).lastrowid
+        result = self.prepared[pattern]
+        return self.db.execute("""INSERT INTO assessments(group_id,scoring_set_id,model_version,priority,reason,score,confidence)
+            VALUES (?,?,?,?,?,?,?)""", (*identity, result.priority, result.reason, result.score, result.confidence)).lastrowid
 
     def save(self, batch_id, manifest, batch, assessments):
         self.db.executemany("INSERT INTO batch_inputs VALUES (?,?,?,?)",
@@ -59,6 +78,9 @@ class SQLiteImportStore:
         self.db.execute("""INSERT INTO log_counts
             SELECT batch_id,logan_template_id,event_time/60*60,count(*) FROM log_events
             WHERE batch_id=? GROUP BY batch_id,logan_template_id,event_time/60""", (batch_id,))
+
+        from backend.adapters.alerts import SQLiteAlerts
+        SQLiteAlerts(self.db).evaluate(batch_id)
 
     def totals(self):
         return dict(self.db.execute("""SELECT

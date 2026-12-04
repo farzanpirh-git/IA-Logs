@@ -46,21 +46,24 @@ class SQLiteReports:
     def ranked(self, request, template_id=None):
         match, params = scope(request, template_id)
         sql = f"""SELECT {TEMPLATE}, min(a.priority) priority, count(*) n,
-            min(e.event_time) first_seen, max(e.event_time) last_seen {match}
+            min(e.event_time) first_seen, max(e.event_time) last_seen,
+            max(CASE WHEN a.priority='P4' AND instr(coalesce(a.reason,''),'Provisional priority')>0
+                THEN 1 ELSE 0 END) provisional {match}
             GROUP BY g.id HAVING count(*)/:minutes >= :rate
             ORDER BY priority, n DESC, CAST(g.id AS TEXT)"""
-        return [dict(template=template_dto(r), priority=r["priority"], eventCount=r["n"],
+        return [dict(template=template_dto(r), priority=r["priority"],
+                     provisional=r["priority"] == "P4" and bool(r["provisional"]), eventCount=r["n"],
                      eventsPerMinute=r["n"]/request.minutes, firstObservedAt=utc(r["first_seen"]),
                      lastObservedAt=utc(r["last_seen"])) for r in self.db.execute(sql, params)]
 
-    def volume(self, request, interval):
+    def volume(self, request, interval, bucket_start):
         match, params = scope(request)
         return self.db.execute(f"""WITH matches AS (
-            SELECT g.id, a.priority, CAST((e.event_time-:start)/:interval AS INTEGER) slot {match}
+            SELECT g.id, a.priority, CAST((e.event_time-:bucket_start)/:interval AS INTEGER) slot {match}
         ), eligible AS (
             SELECT id FROM matches GROUP BY id HAVING count(*)/:minutes >= :rate
         ) SELECT slot, priority, count(*) FROM matches JOIN eligible USING(id) GROUP BY slot, priority""",
-                               dict(**params, interval=interval)).fetchall()
+                               dict(**params, interval=interval, bucket_start=bucket_start)).fetchall()
 
     def options(self, request):
         rows = self.db.execute("SELECT * FROM log_sources WHERE id IN (SELECT source_id FROM log_batches WHERE status='imported')").fetchall()
@@ -88,5 +91,6 @@ class SQLiteReports:
                                timestamp=utc(r["event_time"]), originalText=r["original_text"], source=source))
             assessments[aid] = dict(id=aid, templateId=template_id, priority=r["priority"], reason=r["reason"],
                                     modelVersion=r["model_version"], scoringSetVersion=r["scoring_version"],
+                                    provisional=r["priority"] == "P4" and "Provisional priority" in (r["reason"] or ""),
                                     score=r["score"], confidence=r["confidence"])
         return events, list(assessments.values())

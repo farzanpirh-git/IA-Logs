@@ -5,6 +5,7 @@ import {
   getSettings,
   testChatEndpoint,
   updateChatEndpoint,
+  updateChatPrompt,
   updateEmailSettings,
   updateRetention,
   updateScoringQuestions,
@@ -27,6 +28,12 @@ export default function SettingsPanels() {
   const settingsRead = useRead("settings", getSettings);
   const account = accountRead.data;
   const settings = settingsRead.data;
+  const questions = settings?.scoringQuestions?.definitions ??
+    settings?.scoringQuestions?.questions.map((question, index, items) => ({
+      id: "question-" + (index + 1),
+      question,
+      weight: 100 / items.length,
+    })) ?? [];
 
   return (
     <div className="grid items-start gap-[15px] min-[851px]:grid-cols-2 [&_input]:w-full [&_label]:font-semibold [&_textarea]:w-full">
@@ -189,32 +196,55 @@ export default function SettingsPanels() {
                 The API base URL configured for investigation chat.
               </small>
             </SettingsForm>
+            <div className="mt-4 border-t border-line pt-4">
+              <SettingsForm
+                save="Save default chat instructions"
+                onSave={async (data) => updateChatPrompt({ instructions: value(data, "instructions") })}
+              >
+                <Label title="Default chat instructions">
+                  <textarea
+                    name="instructions"
+                    className={field}
+                    rows={5}
+                    maxLength={800}
+                    defaultValue={settings.chatPrompt?.instructions ?? ""}
+                  />
+                </Label>
+                <small className={small}>
+                  Up to 800 characters. Added to the app instructions when a new chat starts.
+                </small>
+              </SettingsForm>
+            </div>
           </Panel>
           <Panel title="Log-scoring questions">
             <SettingsForm
               save="Save scoring questions"
               onSave={async (data) => {
                 const result = await updateScoringQuestions({
-                  questions: value(data, "questions").split("\n"),
+                  questions: questions.map((question) => value(data, "question-" + question.id)),
                 });
-                return { questions: result.questions.join("\n") };
+                return Object.fromEntries(
+                  questions.map((question, index) => ["question-" + question.id, result.questions[index]]),
+                );
               }}
             >
-              <Label title="Questions used to assess criticality">
-                <textarea
-                  name="questions"
-                  className={field}
-                  rows={7}
-                  required
-                  defaultValue={
-                    settings.scoringQuestions?.questions.join("\n") ?? ""
-                  }
-                />
-                <small className={small}>
-                  Edit one question per line based on the team&apos;s SRE
-                  experience.
-                </small>
-              </Label>
+              <small className={small}>
+                Edit wording for future assessments. Question IDs, order, and weights are fixed.
+              </small>
+              {questions.map((question) => (
+                <div key={question.id}>
+                  <Label title={question.id}>
+                    <textarea
+                      name={"question-" + question.id}
+                      className={field}
+                      rows={2}
+                      required
+                      defaultValue={question.question}
+                    />
+                  </Label>
+                  <small className={small}>Weight {Number(question.weight.toFixed(2))}%</small>
+                </div>
+              ))}
             </SettingsForm>
           </Panel>
         </div>

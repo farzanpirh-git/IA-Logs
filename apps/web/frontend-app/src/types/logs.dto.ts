@@ -43,6 +43,7 @@ export interface LogAssessment {
   id: EntityId;
   templateId: EntityId;
   priority: Priority;
+  provisional?: boolean;
   reason: string | null;
   modelVersion: string;
   scoringSetVersion: number;
@@ -64,6 +65,7 @@ export interface RankedLogRow {
   template: LogTemplate;
   /** Highest historical priority among matches in this report scope. */
   priority: Priority;
+  provisional?: boolean;
   firstObservedAt: UtcDateTime;
   lastObservedAt: UtcDateTime;
   eventCount: number;

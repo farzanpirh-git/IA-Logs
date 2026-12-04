@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from math import ceil
+from math import ceil, floor
 from typing import Protocol
 
 
@@ -30,7 +30,7 @@ class Report:
 
 class Reports(Protocol):
     def ranked(self, request: Report, template_id: str | None = None) -> list[dict]: ...
-    def volume(self, request: Report, interval: int) -> list: ...
+    def volume(self, request: Report, interval: int, bucket_start: float) -> list: ...
     def options(self, request: Report) -> dict: ...
     def template(self, template_id: str) -> dict | None: ...
     def events(self, request: Report, template_id: str) -> tuple[list, list]: ...
@@ -41,9 +41,13 @@ def dashboard(request: Report, repo: Reports):
     target = request.minutes * 60 / 24
     intervals = (60, 300, 900, 1800, 3600, 10800, 21600, 43200, 86400, 259200, 604800, 2592000)
     interval = next((value for value in intervals if value >= target), ceil(target / 86400) * 86400)
-    buckets = [dict(startAt=utc(request.start + i * interval), counts=dict(P1=0, P2=0, P3=0, P4=0))
-               for i in range(ceil((request.end - request.start) / interval))]
-    for slot, priority, count in repo.volume(request, interval):
+    duration = request.end - request.start
+    if 7 * 86400 <= duration <= 31 * 86400:
+        interval = 86400
+    bucket_start = floor(request.start / 86400) * 86400 if interval == 86400 else request.start
+    buckets = [dict(startAt=utc(bucket_start + i * interval), counts=dict(P1=0, P2=0, P3=0, P4=0))
+               for i in range(ceil((request.end - bucket_start) / interval))]
+    for slot, priority, count in repo.volume(request, interval, bucket_start):
         buckets[slot]["counts"][priority] = count
     metrics = dict(matchingEvents=sum(r["eventCount"] for r in rows),
                    criticalPatterns=sum(r["priority"] == "P1" for r in rows),
