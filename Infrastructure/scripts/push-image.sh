@@ -3,8 +3,8 @@
 set -euo pipefail
 
 AWS_REGION="${AWS_REGION:-us-east-1}"
-IMAGE_TAG="${IMAGE_TAG:-v1}"
-LOCAL_IMAGE="${LOCAL_IMAGE:-expanso-logsim:v1}"
+IMAGE_TAG="${IMAGE_TAG:-logsynth-0.3.1-v1}"
+LOCAL_IMAGE="${LOCAL_IMAGE:-logsynth:$IMAGE_TAG}"
 REPOSITORY="ia-logs/logsim"
 
 AWS_ACCOUNT_ID=$(aws sts get-caller-identity \

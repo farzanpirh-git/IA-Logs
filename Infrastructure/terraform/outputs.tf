@@ -1,13 +1,33 @@
 output "logsim_ecr_url" {
-  description = "ECR repository URL for Expanso simulator"
+  description = "ECR repository URL for the LogSynth image"
   value       = aws_ecr_repository.logsim.repository_url
 }
 
+output "cluster_name" {
+  value = module.eks.cluster_name
+}
+
 output "logs_bucket_name" {
-  description = "S3 bucket for Expanso logs"
-  value       = aws_s3_bucket.logs.id
+  value = data.aws_s3_bucket.archive.id
 }
 
 output "fluentbit_role_arn" {
   value = aws_iam_role.fluentbit.arn
+}
+
+output "fluentbit_values" {
+  description = "Helm values for Fluent Bit with the archive and IRSA settings"
+  value = yamlencode({
+    serviceAccount = {
+      annotations = {
+        "eks.amazonaws.com/role-arn" = aws_iam_role.fluentbit.arn
+      }
+    }
+    env = [
+      { name = "ARCHIVE_BUCKET", value = data.aws_s3_bucket.archive.id },
+      { name = "ARCHIVE_REGION", value = var.aws_region },
+      { name = "CLUSTER_NAME", value = module.eks.cluster_name },
+      { name = "NODE_NAME", valueFrom = { fieldRef = { fieldPath = "spec.nodeName" } } }
+    ]
+  })
 }

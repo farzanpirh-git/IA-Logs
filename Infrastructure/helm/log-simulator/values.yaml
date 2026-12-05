@@ -1,35 +1,18 @@
-
 image:
   repository: ""
-  tag: "v1"
+  tag: "logsynth-0.3.1-v1"
   pullPolicy: IfNotPresent
 
+generation:
+  rate: 100
+  count: 20000
+
 simulators:
-  - name: payment
-    service: payment-service
-    sourceType: application
-    command: logsim-app
-    scenario: error-storm
-    rate: 20
-    count: 2000
+  - name: nginx
     seed: 101
-
-  - name: authentication
-    service: authentication-service
-    sourceType: application
-    command: logsim-app
-    scenario: error-storm
-    rate: 15
-    count: 1500
+  - name: apache
     seed: 202
-
-  - name: orders
-    service: order-service
-    sourceType: application
-    command: logsim-app
-    scenario: error-storm
-    rate: 10
-    count: 1000
+  - name: mysql
     seed: 303
 
 resources:
@@ -42,4 +25,3 @@ resources:
 
 job:
   backoffLimit: 0
-

@@ -1,0 +1,13 @@
+aws_region       = "us-east-1"
+name_prefix      = "ia-logs-m4"
+ses_sender_email = "replace-with-your-address@example.com"
+
+# When testing SES in the sandbox, the sender can also be the test recipient.
+# Add a different inbox below if you control it and want to verify it separately.
+ses_sandbox_recipient_emails = []
+
+# Optional overrides:
+# archive_bucket_name      = "globally-unique-bucket-name"
+# raw_retention_days       = 30
+# processed_retention_days = 30
+# backend_role_name        = "existing-backend-workload-role"

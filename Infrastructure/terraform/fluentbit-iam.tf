@@ -45,40 +45,17 @@ resource "aws_iam_role" "fluentbit" {
   )
 }
 
-data "aws_iam_policy_document" "fluentbit_s3" {
-
-  statement {
-    sid    = "BucketAccess"
-    effect = "Allow"
-
-    actions = [
-      "s3:GetBucketLocation",
-      "s3:ListBucket",
-      "s3:ListBucketMultipartUploads"
-    ]
-
-    resources = [
-      aws_s3_bucket.logs.arn
-    ]
-  }
-
-  # Permissions for objects under expanso/
-  statement {
-    sid    = "ObjectWriteAccess"
-    effect = "Allow"
-
-    actions = [
-      "s3:PutObject",
-      "s3:AbortMultipartUpload",
-      "s3:ListMultipartUploadParts"
-    ]
-
-    resources = [
-      "${aws_s3_bucket.logs.arn}/expanso/*"
-    ]
-  }
+data "aws_s3_bucket" "archive" {
+  bucket = var.archive_bucket_name
 }
 
+data "aws_iam_policy_document" "fluentbit_s3" {
+  statement {
+    sid       = "WriteLogSynthObjects"
+    actions   = ["s3:PutObject"]
+    resources = ["${data.aws_s3_bucket.archive.arn}/raw/logsynth/cluster=${module.eks.cluster_name}/*"]
+  }
+}
 
 resource "aws_iam_role_policy" "fluentbit_s3" {
   name = "fluentbit-s3-write"

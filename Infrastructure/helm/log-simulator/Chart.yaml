@@ -1,7 +1,6 @@
 apiVersion: v2
 name: log-simulator
-description: Expanso log simulator Kubernetes Job
+description: LogSynth error log generator Jobs
 type: application
-version: 0.1.0
-appVersion: "1.0.0"
-
+version: 0.2.0
+appVersion: "0.3.1"

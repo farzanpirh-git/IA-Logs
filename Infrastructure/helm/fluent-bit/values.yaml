@@ -1,16 +1,13 @@
-
 kind: DaemonSet
 
 serviceAccount:
   create: true
   name: fluent-bit
-  annotations:
-    eks.amazonaws.com/role-arn: "REPLACE_ROLE_ARN"
+  automountServiceAccountToken: false
 
 rbac:
-  create: true
+  create: false
 
-# Small footprint for our single EC2 worker
 resources:
   requests:
     cpu: 50m
@@ -19,64 +16,57 @@ resources:
     cpu: 200m
     memory: 128Mi
 
-# Allow time for shutdown and buffer flushing
 terminationGracePeriodSeconds: 120
+testFramework:
+  enabled: false
 
+# Supply ARCHIVE_BUCKET, ARCHIVE_REGION, CLUSTER_NAME and NODE_NAME with
+# the fluentbit_values Terraform output.
 config:
   inputs: |
     [INPUT]
         Name              tail
-        Path              /var/log/containers/*_log-generators_*.log
-        Tag               kube.*
-        multiline.parser  docker, cri
-        DB                /fluent-bit/state/tail.db
+        Path              /var/log/containers/*_log-generators_logsynth-*.log
+        Tag               logsynth,<namespace>,<pod>,<container>
+        Tag_Regex         /(?<pod>[a-z0-9.-]+)_(?<namespace>log-generators)_(?<container>logsynth-(?:nginx|apache|mysql))-[a-f0-9]{64}\.log$
+        multiline.parser  cri, docker
+        DB                /fluent-bit/state/logsynth-tail.db
         DB.Sync           Normal
         Read_from_Head    On
         Refresh_Interval  5
         Mem_Buf_Limit     10MB
         Skip_Long_Lines   On
 
-
   filters: |
-    # Only accept JSON-object log lines
     [FILTER]
-        Name                  grep
-        Match                 kube.*
-        Regex                 log ^\{
+        Name   grep
+        Match  logsynth,*
+        Regex  stream ^stdout$
 
-    # Parse JSON and attach Kubernetes identity
+    # Match the three timestamp prefixes and discard LogSynth's CLI summary.
     [FILTER]
-        Name                  kubernetes
-        Match                 kube.*
-        Kube_Tag_Prefix       kube.var.log.containers.
-        Merge_Log             On
-        Merge_Log_Key         event
-        Keep_Log              Off
-        Labels                On
-        Annotations           Off
-        K8S-Logging.Parser    Off
+        Name   grep
+        Match  logsynth,*
+        Regex  log ^([0-9]{4}/[0-9]{2}/[0-9]{2} |\[[A-Z][a-z]{2} |[0-9]{4}-[0-9]{2}-[0-9]{2}T)
 
   outputs: |
     [OUTPUT]
-        Name                  s3
-        Match                 kube.*
-        Bucket                REPLACE_BUCKET
-        Region                us-east-1
+        Name                         s3
+        Match                        logsynth,*
+        Bucket                       ${ARCHIVE_BUCKET}
+        Region                       ${ARCHIVE_REGION}
+        Log_Key                      log
+        Content_Type                 text/plain
+        Compression                  none
+        Use_Put_Object               On
+        Total_File_Size              1M
+        Upload_Timeout               1m
+        Store_Dir                    /fluent-bit/state/logsynth-s3
+        Store_Dir_Limit_Size         100M
+        S3_Key_Format_Tag_Delimiters ,
+        S3_Key_Format                /raw/logsynth/cluster=${CLUSTER_NAME}/node=${NODE_NAME}/namespace=$TAG[1]/pod=$TAG[2]/container=$TAG[3]/date=%Y-%m-%d/hour=%H/%M-%S-$UUID.log
+        Retry_Limit                  5
 
-        Format                json_lines
-        Use_Put_Object        On
-
-        Total_File_Size       1M
-        Upload_Timeout        1m
-
-        Store_Dir             /fluent-bit/state/s3
-        Store_Dir_Limit_Size  100M
-
-        S3_Key_Format         /expanso/%Y/%m/%d/%H/%M/%S-$UUID.jsonl
-
-        Retry_Limit           5
-
-# Read host container logs and preserve state on the node
 daemonSetVolumes:
   - name: varlog
     hostPath:
@@ -95,4 +85,3 @@ daemonSetVolumeMounts:
 
   - name: fluentbit-state
     mountPath: /fluent-bit/state
-

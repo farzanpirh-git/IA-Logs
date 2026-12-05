@@ -1,0 +1,31 @@
+name: apache-error
+format: plain
+pattern: '[$ts] [proxy_http:error] [pid $pid:tid $tid] [client $client:$port] $error'
+fields:
+  ts:
+    type: timestamp
+    format: "%a %b %d %H:%M:%S.%f %Y"
+    tz: UTC
+    step: "10ms"
+  pid:
+    type: int
+    min: 200
+    max: 220
+  tid:
+    type: int
+    min: 10000
+    max: 10030
+  client:
+    type: ip
+    cidr: 198.51.100.0/24
+  port:
+    type: int
+    min: 32768
+    max: 60999
+  error:
+    type: choice
+    values:
+      - "IADEMO-PROXY-READ: cart.example.test:8080 closed before returning response headers"
+      - "IADEMO-PROXY-LINK: could not establish a connection to catalog.example.test"
+      - "IADEMO-PROXY-STREAM: upstream interrupted the /api/cart response body"
+    weights: [0.45, 0.35, 0.20]

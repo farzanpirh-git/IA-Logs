@@ -1,10 +1,27 @@
+terraform {
+  required_version = ">= 1.5.7"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
+
+variable "aws_region" {
+  type    = string
+  default = "us-east-1"
+}
+
+provider "aws" {
+  region = var.aws_region
+}
 
 data "aws_caller_identity" "current" {}
 
 resource "aws_s3_bucket" "logs" {
-  bucket = "ia-logs-${data.aws_caller_identity.current.account_id}-us-east-1"
-
-  # TEST ONLY: delete bucket even if it contains logs
+  bucket        = "ia-logs-archive-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
   force_destroy = true
 
   tags = {
@@ -14,8 +31,7 @@ resource "aws_s3_bucket" "logs" {
 }
 
 resource "aws_s3_bucket_public_access_block" "logs" {
-  bucket = aws_s3_bucket.logs.id
-
+  bucket                  = aws_s3_bucket.logs.id
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
@@ -32,20 +48,6 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "logs" {
   }
 }
 
-resource "aws_s3_bucket_lifecycle_configuration" "logs" {
-  bucket = aws_s3_bucket.logs.id
-
-  rule {
-    id     = "delete-test-logs"
-    status = "Enabled"
-
-    filter {
-      prefix = "expanso/"
-    }
-
-    expiration {
-      days = 1
-    }
-  }
+output "logs_bucket_name" {
+  value = aws_s3_bucket.logs.id
 }
-

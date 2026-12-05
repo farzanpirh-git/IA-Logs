@@ -1,4 +1,3 @@
-
 {{- $root := . -}}
 {{- range $sim := .Values.simulators }}
 ---
@@ -23,8 +22,6 @@ spec:
         app.kubernetes.io/name: log-simulator
         app.kubernetes.io/instance: {{ $root.Release.Name }}
         lab.ia-logs/source: {{ $sim.name | quote }}
-        lab.ia-logs/service: {{ $sim.service | quote }}
-        lab.ia-logs/source-type: {{ $sim.sourceType | quote }}
 
     spec:
       restartPolicy: Never
@@ -37,24 +34,20 @@ spec:
           type: RuntimeDefault
 
       containers:
-        - name: logsim
+        - name: logsynth-{{ $sim.name }}
           image: "{{ required "image.repository is required" $root.Values.image.repository }}:{{ $root.Values.image.tag }}"
           imagePullPolicy: {{ $root.Values.image.pullPolicy }}
 
-          command:
-            - {{ $sim.command | quote }}
-
           args:
+            - {{ printf "/opt/logsynth/templates/%s-error.yaml" $sim.name | quote }}
             - "--rate"
-            - {{ $sim.rate | quote }}
+            - {{ $root.Values.generation.rate | quote }}
             - "--count"
-            - {{ $sim.count | quote }}
-            - "--scenario"
-            - {{ $sim.scenario | quote }}
+            - {{ $root.Values.generation.count | quote }}
             - "--seed"
             - {{ $sim.seed | quote }}
-            - "--output"
-            - "-"
+            - "--format"
+            - "plain"
 
           resources:
             {{- toYaml $root.Values.resources | nindent 12 }}

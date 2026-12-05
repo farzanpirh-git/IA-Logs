@@ -1,0 +1,21 @@
+name: mysql-error
+format: plain
+pattern: '$ts $thread [ERROR] $error'
+fields:
+  ts:
+    type: timestamp
+    format: "%Y-%m-%dT%H:%M:%S.%fZ"
+    tz: UTC
+    step: "10ms"
+  thread:
+    type: int
+    min: 10
+    max: 75
+  error:
+    type: choice
+    values:
+      - "[MY-000001] IADEMO-SQL-REPLAY: a simulated replay encountered an existing cart row"
+      - "[MY-000002] IADEMO-SQL-PEER: replica handshake to datastore.example.test:3306 did not complete"
+      - "[MY-000003] IADEMO-SQL-STORAGE: the scenario volume rejected a write"
+      - "[MY-000004] IADEMO-SQL-PAGE: an in-memory page did not pass its simulated integrity check"
+    weights: [0.50, 0.35, 0.13, 0.02]

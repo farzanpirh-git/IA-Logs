@@ -2,7 +2,7 @@
 module "eks" {
   source             = "terraform-aws-modules/eks/aws"
   version            = "~> 21.0"
-  kubernetes_version = "1.37"
+  kubernetes_version = var.kubernetes_version
   name               = "eks-log-test"
   enable_irsa        = true
 

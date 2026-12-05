@@ -1,0 +1,32 @@
+name: nginx-error
+format: plain
+pattern: '$ts [$level] $pid#0: *$connection $error, client: $client, server: shop.example.test, request: "GET /api/orders HTTP/1.1"'
+fields:
+  ts:
+    type: timestamp
+    format: "%Y/%m/%d %H:%M:%S"
+    tz: UTC
+    step: "10ms"
+  level:
+    type: choice
+    values: [error, crit]
+    weights: [0.97, 0.03]
+  pid:
+    type: int
+    min: 100
+    max: 150
+  connection:
+    type: sequence
+    start: 1000
+    step: 1
+  client:
+    type: ip
+    cidr: 192.0.2.0/24
+  error:
+    type: choice
+    values:
+      - "upstream timed out (110: Connection timed out) while reading response header from upstream"
+      - "connect() failed (111: Connection refused) while connecting to upstream"
+      - "upstream prematurely closed connection while reading response header from upstream"
+      - "no live upstreams while connecting to upstream"
+    weights: [0.50, 0.25, 0.20, 0.05]
