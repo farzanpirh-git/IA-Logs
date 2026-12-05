@@ -13,7 +13,8 @@ def dispatch(db, directory):
     directory.mkdir(parents=True, exist_ok=True)
     sent = 0
     with transaction(db, write=True):
-        rows = db.execute("SELECT * FROM alert_emails WHERE status IN ('pending','failed') ORDER BY id").fetchall()
+        rows = db.execute("""SELECT * FROM alert_emails WHERE status IN ('pending','failed')
+            AND next_attempt_at <= unixepoch() ORDER BY id""").fetchall()
         for row in rows:
             target = directory / f"digest-{row['id']}.json"
             message = dict(id=str(row["id"]), recipients=json.loads(row["recipient_snapshot_json"]),

@@ -198,3 +198,79 @@ New chats use a short log excerpt and service, such as `apache · AH01102: error
 docker compose -f deploy/compose/compose.yaml run --rm --no-deps worker \
   python -m unittest -v evals.test_chat_names evals.test_settings evals.test_report_calendar
 ```
+
+## Milestone 4A: local S3/SQS ingestion
+
+The opt-in AWS worker reads direct S3 `ObjectCreated` completion notifications from SQS. It validates the configured bucket/prefix, downloads the manifest and sibling Parquet files, and uses the existing importer and scoring policy. It renews message visibility while processing and deletes a receipt only after every referenced batch commits (or has an existing durable checkpoint). Malformed messages and read, decode, scoring or commit failures remain unacknowledged. Multi-record retries preserve earlier committed batches. S3 test messages are acknowledged without a batch. The local-file import command remains available.
+
+Public deployment identifiers are in `deploy/compose/m4a.env`. Credentials are never stored there or baked into the image. The AWS worker uses `AWS_PROFILE=ia-logs` from the read-only `~/.aws` mount (override `AWS_CREDENTIALS_DIR` when necessary). The SDK credential chain is used; no IAM policies are modified. Keep `sqs:SendMessage` out of the worker policy. Email continues to use the local capture dispatcher, with no SES or lifecycle calls. Main web/API/Gemma stay local and keep their current database.
+
+From the repository root:
+
+```sh
+dc4() { docker compose --env-file deploy/compose/m4a.env \
+  -f deploy/compose/compose.yaml -f deploy/compose/aws-ingestion.yaml "$@"; }
+
+dc4 build init
+dc4 run --rm aws-init
+dc4 run --rm aws-worker python -m backend.worker.queue \
+  --max-messages 7 --idle-polls 2 --wait-seconds 5
+dc4 run --rm --no-deps aws-worker python -m evals.m4a_acceptance
+```
+
+The test SQLite file is `/data/ia-logs.sqlite` in `ia-logs-m4a-test_sqlite`, separate from main's `ia-logs_sqlite`. The current deployment selects real Kev and reuses the pinned model cache `ia-logs-m3-real_models`. Override `M4_MODELS_VOLUME` for another preexisting model-cache volume. To measure a fresh import, set a new `M4_SQLITE_VOLUME` before initialization. Existing imported data and assessments are intentionally retained on restart; an empty queue imports nothing.
+
+The normal continuous worker is started with `dc4 up -d --no-deps aws-worker` and stopped with `dc4 stop aws-worker`. Stop it before running a bounded replay test, so two consumers do not race. Do not run `down --volumes` against the main project.
+
+Replay publishing is an **operator-only** action with explicit credentials allowed to send to this test queue. The worker requires only receive/delete/change-visibility access. If no operator profile is available, skip publishing, run the local duplicate tests below, and report live replay pending.
+
+```sh
+dc4 stop aws-worker
+export AWS_OPERATOR_PROFILE=your-test-operator-profile
+dc4 run --rm --no-deps aws-replay-operator
+dc4 run --rm --no-deps aws-worker python -m backend.worker.queue \
+  --max-messages 6 --idle-polls 2 --wait-seconds 5
+dc4 run --rm --no-deps aws-worker python -m evals.m4a_acceptance
+dc4 up -d --no-deps aws-worker
+```
+
+For a fresh database with no pending original S3 notifications, the operator command republishes all six restored manifest references. With a completed test database it verifies replay. It does not copy or modify S3 objects, configure notifications, alter IAM, purge a queue or drain the DLQ.
+
+```sh
+dc4 run --rm --no-deps aws-worker python -m unittest -v \
+  evals.test_aws_ingestion evals.test_m1_import evals.test_m3 \
+  evals.test_settings evals.test_chat_names evals.test_report_calendar
+```
+
+Measured Milestone 4A results and message-level evidence are in `docs/milestone-4a/`. The live first import used real Kev: six batches, 63,000 events, nine unique templates, nine calls, plus one acknowledged S3 test message. Replaying all six added zero events and zero calls. Each template shares exactly one assessment across two distinct batches. The earlier replay was published using the `ia-logs` profile before operator separation was requested; no worker policy was changed. Local-file import/replay was also checked against a disposable database using the deterministic test scorer. SES sending and EKS deployment await approval.
+
+### Authorized SES smoke test
+
+The one authorized live digest was accepted on December 5, 2026 in us-east-1, with the verified Gmail address as both sender and sole recipient. It came from normal alert evaluation of Apache AH01102 under a temporary always-eligible override in the existing isolated M4A database. No log priorities or events changed. The test restored the original recipient/rule/sender settings and left `EMAIL_DELIVERY_MODE=capture`. The sent delivery audit record remains in `ia-logs-m4a-test_sqlite`; details and SES message ID are in `docs/ses-smoke/delivery-record.json`.
+
+`backend.worker.ses_smoke` is an explicit one-digest command, not a production dispatcher. It refuses previously attempted digests and makes one SDK attempt. A reserved/uncertain attempt is never automatically retried or captured. Do not rerun the live test to check receipt. SES acceptance does not prove Gmail receipt; confirm in the inbox. EKS deployment remains unapproved.
+
+Tests (recording sender, no live email):
+
+```sh
+dc4 run --rm --no-deps aws-worker python -m unittest -v evals.test_ses_smoke
+```
+
+### Readable incident email previews
+
+New digests format their subject and plain-text body once when queued. SES and local capture use that same stored content. Subjects include the stored triggering priority for a single incident, the shared cluster/service for a same-scope digest, or cluster/service counts for mixed scopes. Bodies describe recorded observations and list incident metadata with readable UTC times. Set optional `DASHBOARD_BASE_URL` in deployment configuration to include a dashboard link. Existing queued and sent email records remain unchanged.
+
+The capture-only review examples are `docs/email-previews/single.txt` and `docs/email-previews/multi.txt`. They use synthetic P1 assessments and an example recipient in disposable databases, without modifying live alert rules, recipients, scoring or digest timing. No live SES request is made by the following commands:
+
+```sh
+docker compose -f deploy/compose/compose.yaml build init
+mkdir -p docs/email-previews
+docker run --rm -e PYTHONPATH=/app \
+  --mount "type=bind,source=$PWD/docs/email-previews,target=/results" \
+  ia-logs-backend:m3 python -m evals.email_previews --output /results
+
+docker compose -f deploy/compose/compose.yaml run --rm --no-deps worker \
+  python -m unittest -v evals.test_email_format
+```
+
+Formatting and the existing application regressions passed 41 tests. SES payload equality was tested with a recording client; only local capture generated the previews. Another live send and EKS deployment await review.

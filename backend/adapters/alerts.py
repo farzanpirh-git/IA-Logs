@@ -1,7 +1,9 @@
 import json
+import os
 
 from backend.domain.alerts import eligible, peak_window
 from backend.application.reports import utc
+from backend.application.email_format import format_email
 from backend.adapters.reports import template_dto, TEMPLATE
 
 
@@ -94,12 +96,15 @@ class SQLiteAlerts:
             details = []
             for issue in opened:
                 row = self.db.execute("""
-                    SELECT i.id,g.normalized_pattern title,i.cluster,i.namespace,i.opened_at,i.last_seen_at
-                    FROM incidents i JOIN log_groups g ON g.id=i.group_id WHERE i.id=?""", (issue,)).fetchone()
+                    SELECT i.id,g.normalized_pattern title,g.service,i.cluster,i.namespace,i.opened_at,i.last_seen_at,
+                        (SELECT min(a.priority) FROM assessments a JOIN batch_templates t ON t.assessment_id=a.id
+                         WHERE t.batch_id=? AND a.group_id=i.group_id) priority
+                    FROM incidents i JOIN log_groups g ON g.id=i.group_id WHERE i.id=?""", (batch_id, issue)).fetchone()
                 details.append(dict(row))
+            message = format_email(details, os.environ.get("DASHBOARD_BASE_URL"))
             email = self.db.execute("""INSERT INTO alert_emails(batch_id,recipient_snapshot_json,subject,body)
-                VALUES (?,?,?,?)""", (batch_id, json.dumps(recipients), "IA-Logs new incidents",
-                                     json.dumps(dict(incidents=details)))).lastrowid
+                VALUES (?,?,?,?)""", (batch_id, json.dumps(recipients), message["subject"],
+                                     message["body"])).lastrowid
             self.db.executemany("INSERT INTO alert_email_incidents VALUES (?,?)", ((email, issue) for issue in opened))
 
     def digests(self, page, size):

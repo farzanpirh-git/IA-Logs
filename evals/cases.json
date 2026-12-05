@@ -236,5 +236,33 @@
     "setup": "Temporary SQLite with Apache AH01102 and two accounts.",
     "input": "Create selected-pattern and empty-scope chats; inspect legacy generic and custom titles. Rename, reload, cancel, repeat, submit blank/121-character titles, try another account and missing CSRF.",
     "expected": "Service plus short log excerpt or UTC scope fallback; <=120 characters. Saved name persists in detail/history. Invalid input 422, foreign/missing thread 404, missing CSRF 403. No changes to messages, scope, prompt, assessments or alerts. UI Save/Cancel and error states work."
+  },
+  {
+    "id": "AWS-ENVELOPE",
+    "owner": "backend/adapters and backend/worker",
+    "setup": "Configured bucket and prefixes; fixture queue and S3 clients.",
+    "input": "Direct multi-record event, URL-encoded key, S3 test message; malformed JSON, empty Records, foreign bucket/prefix, noncompletion event, bad manifest/raw location and missing paired Parquet.",
+    "expected": "Valid references decoded once; test message acknowledged with no writes. Invalid references rejected before S3 reads; download/decode failures leave no acknowledgement or new batch. Temporary files cleaned."
+  },
+  {
+    "id": "M4A-ACCEPT",
+    "owner": "backend/worker and evals",
+    "setup": "Live provisioned S3/SQS, fresh separate SQLite and unchanged scoring configuration; local capture only.",
+    "input": "Consume six restored sample batches, redeliver a completed manifest, and compare assessment IDs for matching templates across different batches. Run local archive regression too.",
+    "expected": "6 batches, 63000 events, 16 raw inputs, 9 unique templates and 9 calls first import with one scoring configuration. Replay adds 0 events and 0 calls. Cross-batch matching template shares assessment ID with 0 new calls. Main database and local services unchanged; no SES/EKS/lifecycle writes."
+  },
+  {
+    "id": "SES-SMOKE",
+    "owner": "backend/application, backend/adapters and backend/worker",
+    "setup": "Temporary SQLite digest from normal alert evaluation, sole authorized recipient; recording sender.",
+    "input": "Send selected pending digest, repeat command, reject foreign/extra recipients and sender/region mismatch, inject send error, and resume capture.",
+    "expected": "Exactly one sender call and attempt_count 1. Success records sent status, provider ID and timestamp. Repeat does not send. Invalid recipients/config do not reserve or send. Failure is not retried by live or capture dispatcher. Live acceptance uses one verified Gmail sender/recipient in us-east-1 and restores capture configuration."
+  },
+  {
+    "id": "EMAIL-FORMAT",
+    "owner": "backend/application and backend/adapters",
+    "setup": "Normal alert imports into temporary SQLite databases; capture directory; recording SES client.",
+    "input": "Render Apache AH01102 single, three Apache incidents in one cluster/service, mixed clusters/services, missing metadata, UTC timestamps, unsafe linebreaks, optional dashboard URL; capture and repeat capture.",
+    "expected": "Specific factual subjects and plain-text body, triggering stored priorities and available fields. SES and capture payload text is identical. No JSON body or guessed diagnosis, no missing-field placeholders. No change in recipients, scoring calls, queued digest timing, suppression or historical records. Repeated capture adds no digest. Local rendered single/multi artifacts available for review; zero live SES calls."
   }
 ]

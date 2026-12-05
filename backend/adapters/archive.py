@@ -64,6 +64,30 @@ class CompletedArchive:
         return Batch(patterns, events)
 
 
+def completed_archive(data, key: str, directory: Path, immutable_inputs: bool = False) -> CompletedArchive:
+    bucket = string(data["bucket"], "bucket")
+    format_name = string(data["source"], "source")
+    source = Source(string(data.get("service", format_name), "service"),
+                    string(data.get("log_stream", "unknown"), "log_stream"),
+                    *(string(data[key], key) for key in ("cluster", "namespace", "node", "pod", "container")))
+    inputs = []
+    for item in data["inputs"]:
+        if version := item.get("version_id") or item.get("versionId"):
+            revision = "version:" + string(version, "version_id")
+        elif etag := item.get("etag"):
+            revision = "etag:" + string(etag.strip('"'), "etag")
+        elif immutable_inputs:
+            revision = "immutable-key"
+        else:
+            raise ValueError("Missing raw object revision")
+        inputs.append((string(item.get("bucket", bucket), "bucket"), string(item["key"], "key"), revision))
+    if not inputs or len(set(inputs)) != len(inputs):
+        raise ValueError("Expected distinct raw inputs")
+    manifest = Manifest(bucket, key, string(data["run"], "run"),
+                        string(Path(key).parent.name[6:], "batch"), source, tuple(inputs))
+    return CompletedArchive(manifest, directory.resolve(), format_name, data["parquet_rows"])
+
+
 def discover(root: Path, immutable_inputs: bool = False) -> list[CompletedArchive]:
     root = root.resolve()
     archives = []
@@ -71,27 +95,7 @@ def discover(root: Path, immutable_inputs: bool = False) -> list[CompletedArchiv
         if not path.resolve().is_relative_to(root) or not path.parent.name.startswith("batch="):
             raise ValueError("Invalid manifest location")
         data = json.loads(path.read_text())
-        bucket = string(data["bucket"], "bucket")
-        format_name = string(data["source"], "source")
-        source = Source(string(data.get("service", format_name), "service"),
-                        string(data.get("log_stream", "unknown"), "log_stream"),
-                        *(string(data[key], key) for key in ("cluster", "namespace", "node", "pod", "container")))
-        inputs = []
-        for item in data["inputs"]:
-            if version := item.get("version_id") or item.get("versionId"):
-                revision = "version:" + string(version, "version_id")
-            elif etag := item.get("etag"):
-                revision = "etag:" + string(etag.strip('"'), "etag")
-            elif immutable_inputs:
-                revision = "immutable-key"
-            else:
-                raise ValueError("Missing raw object revision")
-            inputs.append((string(item.get("bucket", bucket), "bucket"), string(item["key"], "key"), revision))
-        if not inputs or len(set(inputs)) != len(inputs):
-            raise ValueError("Expected distinct raw inputs")
-        manifest = Manifest(bucket, path.relative_to(root).as_posix(), string(data["run"], "run"),
-                            string(path.parent.name[6:], "batch"), source, tuple(inputs))
-        archives.append(CompletedArchive(manifest, path.parent.resolve(), format_name, data["parquet_rows"]))
+        archives.append(completed_archive(data, path.relative_to(root).as_posix(), path.parent, immutable_inputs))
     if not archives:
         raise ValueError(f"No completed batches under {root}/processed")
     return sorted(archives, key=lambda a: (a.manifest.run, a.manifest.key))

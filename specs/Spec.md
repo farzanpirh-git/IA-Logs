@@ -95,3 +95,19 @@ Scopes from seven through 31 days display daily UTC buckets so events on Novembe
 ## Investigation names
 
 Name new investigations with a short part of the selected log and its service. Make existing generic history names descriptive, preserving custom names. Users can rename their own chats with 1–120 characters, save across reloads, or cancel without changes. Show creation time in history to distinguish repeated investigations of the same log.
+
+## Milestone 4A local AWS ingestion
+
+Keep the web app, API, SQLite and chat model local. Add a separately invoked SQS worker configured with AWS_REGION, ARCHIVE_BUCKET, RAW_PREFIX, PROCESSED_PREFIX and SQS_QUEUE_URL. Use the SDK credential chain, including a read-only mounted local AWS profile. Retain the local archive command. Email stays in local capture mode; do not call SES, change lifecycle rules or deploy EKS in this milestone.
+
+Read S3 ObjectCreated notifications for configured-prefix _SUCCESS.json objects and acknowledge the S3 test event without importing. Validate every location before reading objects. Fetch the manifest and its paired Parquet files, then use the same decoding, normalized templates, scoring policy and SQLite import transaction as local files. Delete an SQS delivery only after every referenced batch has a durable imported/skipped/held/checkpoint outcome. Failures remain unacknowledged for retry and eventual configured DLQ handling. Renew visibility during processing. A replay after a lost delete leaves event and scoring totals unchanged.
+
+Use a separate test database: six restored batches must contain 63,000 events, 16 raw identities and nine templates. Measure scoring calls and prove that a matching template in a later batch reuses its assessment under the same model and scoring-question versions. Preserve the main database, approved priorities and running local services.
+
+## Authorized SES smoke test only
+
+Use the existing isolated Milestone 4A SQLite database and verified operator@example.test as sender and sole recipient in us-east-1. Temporarily enable an existing template with an always-eligible override, run normal SQLiteAlerts evaluation to create one incident and one pending digest, and restore that temporary alert configuration afterward. Keep archive events and assessments unchanged. Send only that explicitly selected digest with a one-shot worker; local capture remains the default mode. No periodic SES dispatcher or EKS deployment is enabled.
+
+## Readable alert email presentation
+
+New digests snapshot a readable subject and plain-text body at queue creation. Single-incident subjects include available stored priority, cluster, service and a short factual summary. Same-cluster/service digests use the incident count and shared scope; mixed scopes summarize cluster/service counts. Each incident starts with a concise factual sentence, followed by available incident ID, recorded priority, cluster, namespace, service and UTC opened/last-seen timestamps. Include DASHBOARD_BASE_URL when configured. Do not infer causes or impact. SES and local capture use the same persisted subject/body without changing alert eligibility, recipients, grouping, timing or scoring. Preserve old queued/sent message contents as historical snapshots. Preview single and multi messages locally before another live send or EKS deployment.

@@ -10,6 +10,7 @@ x-backend: &backend
     HF_HOME: /models
     SCORER: ${SCORER:-test}
     CAPTURE_DIR: /data/captured-emails
+    DASHBOARD_BASE_URL: ${DASHBOARD_BASE_URL:-}
   volumes:
     - sqlite:/data
 
