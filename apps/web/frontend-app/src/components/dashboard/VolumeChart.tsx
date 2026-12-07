@@ -1,8 +1,7 @@
 import { card, pad, heading, small, sectionHead } from "../ui";
-import { utc } from "./report";
+import { describeVolumeBuckets } from "./volume-buckets";
 import type { DashboardResponse } from "@/types/logs.dto";
 
-const ranks = ["P1", "P2", "P3", "P4"] as const;
 const fills = ["fill-p1", "fill-p2", "fill-p3", "fill-p4"];
 function Legend() {
   return (
@@ -35,16 +34,13 @@ export default function VolumeChart({
     ? (Date.parse(report.scope.to) - Date.parse(report.scope.from)) / 60000
     : 0;
   const step = (report?.intervalSeconds ?? 60) / 60;
-  const times = report?.buckets.map((bucket) => utc(bucket.startAt)) ?? [];
-  const bins =
-    report?.buckets.map((bucket) =>
-      ranks.map((priority) => bucket.counts[priority]),
-    ) ?? [];
+  const bins = report ? describeVolumeBuckets(report) : [];
   const max = Math.max(
     4,
-    ...bins.map((bin) => Math.ceil(bin.reduce((a, b) => a + b, 0) / 20) * 20),
+    ...bins.map(({ total }) => Math.ceil(total / 20) * 20),
   );
-  const sparseDaily = step >= 1440 && bins.filter((bin) => bin.some((count) => count > 0)).length <= 4;
+  const sparseLongRange =
+    step >= 1440 && bins.filter(({ total }) => total > 0).length <= 4;
   const unit = step >= 1440 ? "day" : step >= 60 ? "hour" : "minute";
   const labelStride = Math.max(1, Math.ceil(bins.length / 6));
   return (
@@ -55,8 +51,8 @@ export default function VolumeChart({
           {bins.length > 0 && (
             <small className={small}>
               Matching events per{" "}
-              {step / { day: 1440, hour: 60, minute: 1 }[unit]}-{unit} interval
-              · UTC
+              {step / { day: 1440, hour: 60, minute: 1 }[unit]}-{unit} bucket ·
+              Axis shows bucket starts in UTC
             </small>
           )}
         </div>
@@ -71,9 +67,7 @@ export default function VolumeChart({
           role="img"
           aria-label={
             "Matching events by priority, UTC. " +
-            bins
-              .map((bin, i) => times[i] + " " + bin.reduce((a, b) => a + b, 0))
-              .join(", ")
+            bins.map(({ tooltip }) => tooltip).join("; ")
           }
           className="@container mt-3.5 grid h-[154px] grid-cols-[38px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] text-xs text-muted"
         >
@@ -83,12 +77,8 @@ export default function VolumeChart({
             ))}
           </div>
           <div className="mb-[18px] flex items-end justify-around border-b border-line bg-[repeating-linear-gradient(to_top,#e7eef7_0_1px,transparent_1px_25%)]">
-            {bins.map((bin, index) => {
-              const time = times[index];
-              const end = utc(new Date(
-                Date.parse(report!.buckets[index].startAt) + report!.intervalSeconds * 1000,
-              ).toISOString());
-              const hasEvents = bin.some((count) => count > 0);
+            {bins.map(({ start, counts, total, tooltip }, index) => {
+              const hasEvents = total > 0;
               return (
                 <div
                   key={index}
@@ -99,27 +89,29 @@ export default function VolumeChart({
                     preserveAspectRatio="none"
                     className="absolute inset-0 size-full"
                   >
-                    <title>
-                      {time + " to " + end +
-                        " UTC · " +
-                        bin.map((n, i) => ranks[i] + " " + n).join(", ")}
-                    </title>
-                    {bin.map((count, i) => (
+                    <title>{tooltip}</title>
+                    {counts.map((count, i) => (
                       <rect
                         key={i}
                         x="0"
                         width="1"
-                        y={max - bin.slice(0, i + 1).reduce((a, b) => a + b, 0)}
+                        y={
+                          max -
+                          counts.slice(0, i + 1).reduce((a, b) => a + b, 0)
+                        }
                         height={count}
                         className={fills[i]}
                       />
                     ))}
                   </svg>
-                  {(index % labelStride === 0 || (sparseDaily && hasEvents)) && (
+                  {(index % labelStride === 0 ||
+                    (sparseLongRange && hasEvents)) && (
                     <span
                       className={`absolute top-full left-1/2 -translate-x-1/2 pt-1 whitespace-nowrap group-last:right-0 group-last:left-auto group-last:translate-x-0 max-[650px]:text-[.63rem] ${!hasEvents && index % (2 * labelStride) ? "@max-[30rem]:hidden" : ""}`}
                     >
-                      {minutes >= 1440 ? time.slice(5, 10) : time.slice(11, 16)}
+                      {minutes >= 1440
+                        ? start.slice(5, 10)
+                        : start.slice(11, 16)}
                     </span>
                   )}
                 </div>
