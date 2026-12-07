@@ -264,5 +264,33 @@
     "setup": "Normal alert imports into temporary SQLite databases; capture directory; recording SES client.",
     "input": "Render Apache AH01102 single, three Apache incidents in one cluster/service, mixed clusters/services, missing metadata, UTC timestamps, unsafe linebreaks, optional dashboard URL; capture and repeat capture.",
     "expected": "Specific factual subjects and plain-text body, triggering stored priorities and available fields. SES and capture payload text is identical. No JSON body or guessed diagnosis, no missing-field placeholders. No change in recipients, scoring calls, queued digest timing, suppression or historical records. Repeated capture adds no digest. Local rendered single/multi artifacts available for review; zero live SES calls."
+  },
+  {
+    "id": "CHAT-APPROVED-DEFAULT",
+    "owner": "backend/application, backend/adapters, backend/api and apps/web",
+    "setup": "Temporary fresh and legacy SQLite databases, existing chat snapshots; normal HTTP chat/Settings APIs and a recording OpenAI-compatible HTTP server.",
+    "input": "Initialize twice; migrate null/blank/retired default; preserve custom prompt. Create selected-log chat and send a message; save an edit via Settings API, reload and start another chat; reject >4000 characters.",
+    "expected": "Approved full text active/versioned without repeated versions. Old prompt rows, threads/messages/evidence, custom active IDs/text and non-chat records preserved. LLM receives complete active instruction as system content with no truncation; selected log evidence is in a separate user data block, including source and provisional priority. Saved edits persist and affect only new threads. UI can display/edit the approved text. No scoring/alert/email changes."
+  },
+  {
+    "id": "CHAT-GEMMA-BOUNDS",
+    "owner": "backend/api, backend/application and backend/adapters",
+    "setup": "One/two/three template scopes, legacy thread, long history and a completion recording double.",
+    "input": "Create 1/2 selections, reject 3 and duplicates; send with large history; inject finish_reason=length; fetch saved history.",
+    "expected": "422 for invalid new scopes before writes. <=2 events for <=2 templates, history trimmed only outbound. Complete system retained with output headroom; actionable error if it cannot fit. Length/usage persisted and returned, legacy history remains readable."
+  },
+  {
+    "id": "WEB-CHAT-MARKDOWN",
+    "owner": "apps/web",
+    "setup": "Dashboard and chat UI with normal, truncated and legacy assistant messages.",
+    "input": "Observe 0/2 then select one and two; attempt third; deselect. Render bold, ordered/unordered lists, fenced code and HTML-like text; inspect evidence.",
+    "expected": "Counter accurate, third disabled and state protected. Safe semantic Markdown, no raw HTML execution. Truncation warning and generation details visible; evidence links work."
+  },
+  {
+    "id": "CHAT-MYSQL-LIVE",
+    "owner": "evals and backend/api",
+    "setup": "Local gemma-3-1b-it, MySQL buffer-page corruption sample; disposable database clone.",
+    "input": "Capture baseline 256-token response and rerun with bounded prompt/evidence and 512 reply tokens; ask for first checks.",
+    "expected": "Record actual finish_reason/usage/context and exact raw/API/saved text equality. Complete concise answer distinguishes reported assertion from unknown cause/impact and identifies synthetic context. First checks lead without irrelevant full template. Report model limitations candidly."
   }
 ]

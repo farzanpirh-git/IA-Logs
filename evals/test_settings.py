@@ -126,7 +126,7 @@ class SettingsCases(unittest.TestCase):
             self.assertEqual(SQLiteSettings(reopened).chat_prompt(),first)
         with transaction(self.db,write=True):
             new = chats.create(1,scope,report,[])
-        self.assertIn(DEFAULT_PROMPT,new["prompt"]["instructions"])
+        self.assertEqual(first["instructions"],new["prompt"]["instructions"])
         self.assertIn(first["instructions"],new["prompt"]["instructions"])
         self.assertEqual(chats.thread(old["id"],1),old)
         self.assertEqual(conversation_messages(new["prompt"]["instructions"],"[]",[],"hello")[0]["content"],
@@ -139,6 +139,8 @@ class SettingsCases(unittest.TestCase):
         self.assertEqual(cleared["prompt"]["instructions"],DEFAULT_PROMPT)
         same_as_app = set_chat_instructions(self.request,ChatInstructions(instructions=DEFAULT_PROMPT))
         self.assertEqual(same_as_app["instructions"],DEFAULT_PROMPT)
-        longest = DEFAULT_PROMPT+"\n\nDefault chat instructions:\n"+"x"*800
-        self.assertLessEqual(len(longest),1200)
+        from backend.application.investigation_prompt import MAX_CHAT_INSTRUCTIONS
+        self.assertLessEqual(len(DEFAULT_PROMPT),MAX_CHAT_INSTRUCTIONS)
+        self.assertEqual(conversation_messages("x"*MAX_CHAT_INSTRUCTIONS,"[]",[],"hello")[0]["content"],
+                         "x"*MAX_CHAT_INSTRUCTIONS)
         self.assertEqual(self.assessments(),self.original)

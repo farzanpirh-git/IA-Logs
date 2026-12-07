@@ -2,7 +2,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from backend.adapters.chat_store import SQLiteChat
 from backend.adapters.chat_connection import complete, configured_endpoint
@@ -11,7 +11,7 @@ from backend.adapters.incidents import SQLiteIncidents
 from backend.adapters.reports import SQLiteReports
 from backend.api.sessions import BASE
 from backend.api.workspace import Body, NonBlank, workspace
-from backend.application.chat import conversation_messages
+from backend.application.chat import Completion, conversation_messages
 
 router = APIRouter(prefix=BASE)
 
@@ -33,7 +33,13 @@ class ScopeReport(Body):
 class DashboardScope(Body):
     kind: Literal["dashboard"]
     report: ScopeReport
-    templateIds: list[str] = Field(max_length=100)
+    templateIds: list[str] = Field(max_length=2)
+
+    @model_validator(mode="after")
+    def distinct(self):
+        if len(set(self.templateIds)) != len(self.templateIds):
+            raise ValueError("Choose at most two distinct log patterns")
+        return self
 
 
 class IncidentScope(Body):
@@ -111,7 +117,10 @@ def send(request: Request, identifier: str, body: Message):
         if thread["scope"]["kind"] == "incident":
             bounds = db.execute("SELECT from_time,to_time FROM chat_threads WHERE id=?", (identifier,)).fetchone()
             report = replace(report, start=bounds["from_time"], end=bounds["to_time"])
-        evidence, links = store.evidence(report, ids)
+        try:
+            evidence, links = store.evidence(report, ids)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
         history = store.messages(identifier)
         last_id = history[-1]["id"] if history else None
         messages = conversation_messages(thread["prompt"]["instructions"], evidence, history, body.content)
@@ -119,6 +128,8 @@ def send(request: Request, identifier: str, body: Message):
         reply = complete(messages)
     except ValueError as error:
         raise HTTPException(502, str(error)) from None
+    if isinstance(reply, str):
+        reply = Completion(reply)
     with workspace(request, write=True) as (db, user):
         store = SQLiteChat(db)
         if store.thread(identifier, user["id"]) is None:
@@ -126,7 +137,7 @@ def send(request: Request, identifier: str, body: Message):
         current = store.messages(identifier)
         if (current[-1]["id"] if current else None) != last_id:
             raise HTTPException(409, "Conversation changed during the reply. Reload and retry.")
-        return store.append_turn(identifier, body.content, reply, links)
+        return store.append_turn(identifier, body.content, reply.content, links, reply.generation)
 
 
 @router.patch("/chat/threads/{identifier}")

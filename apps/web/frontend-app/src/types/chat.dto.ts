@@ -41,6 +41,16 @@ export interface ChatMessage {
   content: string;
   createdAt: UtcDateTime;
   evidence: ChatEvidence[];
+  generation?: {
+    finishReason: string | null;
+    responseFormat?: string;
+    rawContent?: string;
+    usage: { promptTokens: number | null; completionTokens: number | null; totalTokens: number | null } | null;
+    requestedMaxTokens: number;
+    contextTokens: number;
+    inputTokens: number;
+    truncated: boolean;
+  } | null;
 }
 
 export interface CreateChatMessageRequest {

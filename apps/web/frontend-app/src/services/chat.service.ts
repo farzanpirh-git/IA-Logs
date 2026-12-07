@@ -122,6 +122,8 @@ export async function createChatThread(
   const state = requireMockWorkspace();
   if (payload.scope.kind !== "incident" && payload.scope.kind !== "dashboard")
     invalid("Choose a valid investigation scope.");
+  if (payload.scope.kind === "dashboard" && (payload.scope.templateIds.length > 2 || new Set(payload.scope.templateIds).size !== payload.scope.templateIds.length))
+    invalid("Choose at most two distinct log patterns.");
   const matched = evidenceFor(payload.scope, state.incidents);
   const scope = payload.scope;
   const title =

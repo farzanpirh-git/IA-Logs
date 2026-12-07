@@ -92,7 +92,7 @@ export default function Dashboard({
               setSelected((ids) =>
                 ids.includes(id)
                   ? ids.filter((value) => value !== id)
-                  : [...ids, id],
+                  : ids.length < 2 ? [...ids, id] : ids,
               )
             }
             inspect={setDetail}

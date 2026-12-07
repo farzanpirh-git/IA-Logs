@@ -42,14 +42,20 @@ def initialize():
         if version == 2:
             migration = Path(__file__).with_name("migrations") / "003_chat_title_custom.sql"
             db.executescript(migration.read_text())
-        elif version != 3:
+            version = 3
+        if version == 3:
+            migration = Path(__file__).with_name("migrations") / "004_chat_generation.sql"
+            db.executescript(migration.read_text())
+        elif version != 4:
             raise ValueError(f"Unsupported schema version {version}")
         with transaction(db, write=True):
             if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
                 db.execute("INSERT INTO users(username,password_hash) VALUES ('admin',?)",
                            (passwords.hash("admin"),))
             from backend.adapters.settings import SQLiteSettings
-            SQLiteSettings(db).initialize_questions()
+            settings = SQLiteSettings(db)
+            settings.initialize_questions()
+            settings.initialize_chat_prompt()
 
 
 if __name__ == "__main__":

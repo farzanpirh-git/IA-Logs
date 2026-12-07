@@ -1,7 +1,7 @@
 import json
 
 from backend.domain.scoring_questions import BOOTSTRAP_QUESTION, default_definitions, definitions
-from backend.application.chat import DEFAULT_PROMPT
+from backend.application.chat import DEFAULT_PROMPT, LEGACY_DEFAULT_PROMPT
 
 
 class SQLiteSettings:
@@ -76,8 +76,13 @@ class SQLiteSettings:
         row = self.db.execute("""SELECT p.* FROM chat_prompts p
             JOIN app_settings c ON c.active_chat_prompt_id=p.id WHERE c.id=1""").fetchone()
         if row:
-            instructions = "" if row["kind"] == "legacy" and row["instructions"] == DEFAULT_PROMPT else row["instructions"]
-            return dict(id=str(row["id"]), version=row["version"], instructions=instructions)
+            return dict(id=str(row["id"]), version=row["version"], instructions=row["instructions"])
+
+    def initialize_chat_prompt(self):
+        current = self.chat_prompt()
+        if current is None or not current["instructions"].strip() or current["instructions"].strip() == LEGACY_DEFAULT_PROMPT:
+            return self.save_chat_prompt(DEFAULT_PROMPT)
+        return current
 
     def save_chat_prompt(self, instructions):
         current = self.chat_prompt()

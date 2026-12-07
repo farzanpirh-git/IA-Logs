@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ChatReply from "./ChatReply";
 import { useState, type ReactNode } from "react";
 import { getIncident } from "@/services/alerts.service";
 import {
@@ -44,7 +45,7 @@ function Bubble({ user, children }: { user?: boolean; children: ReactNode }) {
   return (
     <div
       className={
-        "max-w-[94%] rounded-[11px] px-[13px] py-[11px] wrap-anywhere whitespace-pre-wrap " +
+        "max-w-[94%] rounded-[11px] px-[13px] py-[11px] wrap-anywhere " +
         (user ? "self-end bg-[#e7edff]" : "bg-[#eff4fc]")
       }
     >
@@ -94,7 +95,7 @@ function ThreadMessages({
     );
   return data.messages.map((message) => (
     <Bubble key={message.id} user={message.role === "user"}>
-      {message.content}
+      {message.role === "assistant" ? <ChatReply message={message} /> : <div className="whitespace-pre-wrap">{message.content}</div>}
       {message.evidence.length > 0 && incidentId && !incident.data ? (
         <ReadState label="evidence scope" {...incident} />
       ) : (

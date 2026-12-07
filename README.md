@@ -174,7 +174,7 @@ Milestone 3 verification used real Kev for the archive and real Gemma for connec
 
 Settings now loads the scorer's actual questions from FastAPI. The local bootstrap placeholder is upgraded to a new scoring-set version. Existing custom sets stay active. Each question has its own wording field with a read-only ID and weight. Save scoring questions versions a changed set for future imports. Existing assessment rows and priorities keep their original scoring-set references.
 
-Default chat instructions has its own Save button under Chat LLM. New investigations snapshot these instructions alongside the app instructions. Existing investigations retain their original prompt records. The field accepts up to 800 characters within the existing chat context budget. The base URL and Test connection controls continue to operate independently.
+Default chat instructions has its own Save button under Chat LLM. New investigations snapshot the complete active system instruction. Existing investigations retain their original prompt records. The field accepts up to 4,000 characters; system instructions are sent without truncation. The base URL and Test connection controls continue to operate independently.
 
 Verify at [Settings on port 3100](http://127.0.0.1:3100/settings). Edit one wording, save and reload. Save a chat instruction, reload, then start a New chat and expand Instructions for this chat. Changes apply to future assessments and chats.
 
@@ -274,3 +274,39 @@ docker compose -f deploy/compose/compose.yaml run --rm --no-deps worker \
 ```
 
 Formatting and the existing application regressions passed 41 tests. SES payload equality was tested with a recording client; only local capture generated the previews. Another live send and EKS deployment await review.
+
+### Approved investigation-chat default
+
+New databases activate the approved SRE investigation instruction as a versioned SQLite chat prompt. Startup upgrades only missing, blank or retired built-in instructions; it preserves custom text and never rewrites old prompt records or conversations. Repeating startup adds no prompt versions when the active approved/custom text is unchanged. No schema migration is needed.
+
+The existing Settings → Chat LLM → Default chat instructions textarea now edits the complete system instruction (up to 4,000 characters). Save, reload, and start a New chat to use the saved version. Existing chats retain the instruction they started with. Selected templates/events and Kubernetes metadata stay in the separate evidence block, with stored priority and provisional status.
+
+Verification uses normal Settings and chat HTTP routes plus a recording OpenAI-compatible HTTP endpoint to inspect the exact outgoing system/evidence messages. It does not rely on the model following the wording.
+
+```sh
+docker compose -f deploy/compose/compose.yaml run --rm --no-deps worker \
+  python -m unittest -v evals.test_investigation_prompt evals.test_settings evals.test_chat_names evals.test_m3
+```
+
+### Local Gemma chat completeness and scope
+
+Ranked log patterns now shows 0/2, 1/2, or 2/2 selected; unchecked rows are disabled at two and the API rejects more than two or duplicate IDs with 422. Each turn supplies at most one representative event per pattern, with two patterns maximum. Existing chats remain readable and retain their prompts/messages/evidence; only outbound history is shortened.
+
+The existing Gemma server has a 2048-token context. Chat now reserves 512 output tokens plus a 64-token margin. The adapter measures the applied llama.cpp chat template with /apply-template and /tokenize, removes outbound history first when needed, and refuses an oversized instruction/evidence combination instead of silently truncating it. CHAT_CONTEXT_TOKENS and CHAT_MAX_OUTPUT_TOKENS are deployment settings, not new LLM fields in Settings.
+
+Assistant messages support basic Markdown with raw HTML disabled. Generation details show upstream finish reason, prompt/reply usage, requested reply budget and context. Length-limited replies have a visible cut-short warning. Additive migration 4 stores optional generation metadata; old messages have no inferred finish reason.
+
+The local 1B Gemma still invented causes and resource names in free-form grounding pilots. For first-check requests and the known thin synthetic MySQL corruption sample, it now returns a constrained plan of allowed checks. The app renders that plan with recorded facts, exact read-only commands, synthetic provenance, unknown cause/impact and stored priority. This is intentionally different from the provider's raw JSON plan, retained in generation.rawContent for diagnosis. Other questions retain free-form Markdown; the approved instruction remains verbatim and editable.
+
+Measured results and the rendered MySQL answer are in docs/chat-gemma/. The original 256-token cut-off was upstream finish_reason=length, with 863 prompt tokens. The current browser-verified response has finish_reason=stop, 724 prompt tokens and 44 generated plan tokens; its formatted Markdown is saved and rendered by the app. A forced 16-token test retains length status and shows truncation. No scoring, alert rules, recipients or email records changed.
+
+```sh
+docker compose -f deploy/compose/compose.yaml run --rm --no-deps worker \
+  python -m unittest -v evals.test_chat_bounds evals.test_investigation_prompt \
+  evals.test_settings evals.test_chat_names evals.test_m3
+node evals/check_chat_render.mjs
+
+# Real Gemma test; disposable SQLite clone, no main-history changes:
+docker compose -f deploy/compose/compose.yaml run --rm --no-deps worker \
+  python -m evals.gemma_chat_check
+```

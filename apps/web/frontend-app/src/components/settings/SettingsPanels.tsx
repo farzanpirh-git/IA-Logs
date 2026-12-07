@@ -206,12 +206,12 @@ export default function SettingsPanels() {
                     name="instructions"
                     className={field}
                     rows={5}
-                    maxLength={800}
+                    maxLength={4000}
                     defaultValue={settings.chatPrompt?.instructions ?? ""}
                   />
                 </Label>
                 <small className={small}>
-                  Up to 800 characters. Added to the app instructions when a new chat starts.
+                  Up to 4,000 characters. Used as the system instruction for new chats. Existing chats keep their original instructions.
                 </small>
               </SettingsForm>
             </div>

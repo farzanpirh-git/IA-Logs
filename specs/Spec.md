@@ -86,7 +86,7 @@ Chat uses the approved deployment URL and server-side model ID gemma-3-1b-it. Sn
 
 At local initialization, replace only the exact bootstrap scoring placeholder with a new version containing the Kev defaults. Preserve historical scoring sets and assessments. Existing custom question sets remain active. Admins edit question wording while IDs, order and weights remain fixed. A save versions changed wording and affects future assessments only.
 
-Settings includes an independently saved Default chat instructions field under Chat LLM. New threads snapshot the app instructions combined with the current admin instructions. Previously created threads retain their original prompt records.
+Settings includes an independently saved Default chat instructions field under Chat LLM. New threads snapshot the complete active system instruction. Previously created threads retain their original prompt records.
 
 ## Calendar chart dates
 
@@ -111,3 +111,11 @@ Use the existing isolated Milestone 4A SQLite database and verified operator@exa
 ## Readable alert email presentation
 
 New digests snapshot a readable subject and plain-text body at queue creation. Single-incident subjects include available stored priority, cluster, service and a short factual summary. Same-cluster/service digests use the incident count and shared scope; mixed scopes summarize cluster/service counts. Each incident starts with a concise factual sentence, followed by available incident ID, recorded priority, cluster, namespace, service and UTC opened/last-seen timestamps. Include DASHBOARD_BASE_URL when configured. Do not infer causes or impact. SES and local capture use the same persisted subject/body without changing alert eligibility, recipients, grouping, timing or scoring. Preserve old queued/sent message contents as historical snapshots. Preview single and multi messages locally before another live send or EKS deployment.
+
+## Approved investigation instruction
+
+Seed the user-approved SRE investigation text as a versioned active default on fresh installs. Upgrade existing blank/retired built-in defaults only; retain any custom active text. The migration is safe to rerun and leaves existing chat history and immutable prompt snapshots untouched. The Settings textarea edits the full instruction with a 4000-character bound. New investigations use the saved instruction as their system message, with logs supplied separately as evidence. Existing investigations retain their starting instructions.
+
+## Complete, bounded Gemma chat replies
+
+Limit ranked-pattern chat selections to two in UI and API. Send one representative event per pattern with bounded history, reserve room for a concise answer and preserve historical chats. Persist upstream finish reason and usage; label length-limited replies as cut short. Render assistant Markdown (bold, lists, code) without raw HTML. Preserve the approved instruction and Settings editing. Answer requests for first checks directly; distinguish MySQL's logged corruption assertion from unverified root cause/impact and identify recorded synthetic LogSynth samples. Change only chat behavior.

@@ -12,6 +12,7 @@ from backend.adapters.incidents import SQLiteIncidents
 from backend.adapters.settings import SQLiteSettings
 from backend.api.sessions import BASE, signed_in
 from backend.application.settings import workspace_settings
+from backend.application.investigation_prompt import MAX_CHAT_INSTRUCTIONS
 
 router = APIRouter(prefix=BASE)
 Days = Annotated[int, Field(strict=True, ge=1, le=2**63-1)]
@@ -42,7 +43,7 @@ class ScoringQuestions(Body):
 
 
 class ChatInstructions(Body):
-    instructions: str = Field(max_length=800)
+    instructions: str = Field(max_length=MAX_CHAT_INSTRUCTIONS)
 
 
 class Resolution(Body):

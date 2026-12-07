@@ -32,9 +32,9 @@ export default function PatternTable({
       <header className={sectionHead + " px-5 pt-[15px]"}>
         <h2 className={heading}>Ranked log patterns</h2>
         <div className={actions}>
+          <small className={small} aria-live="polite">{selected.length}/2 selected</small>
           {selected.length > 0 ? (
             <>
-              <small className={small}>{selected.length} selected</small>
               <Link className={primary} href={chatHref}>
                 Chat with selection
               </Link>
@@ -84,6 +84,7 @@ export default function PatternTable({
                       className="size-4 accent-brand"
                       aria-label={"Select " + pattern.normalizedPattern}
                       checked={selected.includes(pattern.id)}
+                      disabled={selected.length >= 2 && !selected.includes(pattern.id)}
                       onChange={() => select(pattern.id)}
                     />
                   </td>
