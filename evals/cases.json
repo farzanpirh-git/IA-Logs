@@ -262,8 +262,8 @@
     "id": "EMAIL-FORMAT",
     "owner": "backend/application and backend/adapters",
     "setup": "Normal alert imports into temporary SQLite databases; capture directory; recording SES client.",
-    "input": "Render Apache AH01102 single, three Apache incidents in one cluster/service, mixed clusters/services, missing metadata, UTC timestamps, unsafe linebreaks, optional dashboard URL; capture and repeat capture.",
-    "expected": "Specific factual subjects and plain-text body, triggering stored priorities and available fields. SES and capture payload text is identical. No JSON body or guessed diagnosis, no missing-field placeholders. No change in recipients, scoring calls, queued digest timing, suppression or historical records. Repeated capture adds no digest. Local rendered single/multi artifacts available for review; zero live SES calls."
+    "input": "Normal imports: AH01102 single, three same-service incidents, mixed services/clusters, missing fields, provisional priority, multiple sources, exact (start,end] window, dangerous HTML/log/LLM strings, invalid dashboard URL; capture/retry and recording SES multipart.",
+    "expected": "Approved subjects; equivalent escaped HTML/plain text, logo CID and visible fallback brand, recorded observed lifespan separate from earliest maximum qualifying window/count. Preserve recipients/priorities/history and suppression. No SES calls; local single/multi previews."
   },
   {
     "id": "CHAT-APPROVED-DEFAULT",
@@ -292,5 +292,19 @@
     "setup": "Local gemma-3-1b-it, MySQL buffer-page corruption sample; disposable database clone.",
     "input": "Capture baseline 256-token response and rerun with bounded prompt/evidence and 512 reply tokens; ask for first checks.",
     "expected": "Record actual finish_reason/usage/context and exact raw/API/saved text equality. Complete concise answer distinguishes reported assertion from unknown cause/impact and identifies synthetic context. First checks lead without irrelevant full template. Report model limitations candidly."
+  },
+  {
+    "id": "EMAIL-CHECKS",
+    "owner": "backend/application and backend/adapters",
+    "setup": "Isolated normal alert fixture and approved endpoint; recording LLM plus real local Gemma acceptance.",
+    "input": "Prepare a digest, retry, inject timeout/unavailable/malformed/truncated output and oversized evidence; inspect write lock during model call.",
+    "expected": "At most three selected evidence-derived read-only checks per incident, labeled LLM-assisted separately from immutable facts. Total five-second deadline; failure delivers complete fact-only alternatives. No external I/O during a write transaction. Persist prepared content once, no repeated model call on retry. No live email or EKS."
+  },
+  {
+    "id": "EMAIL-LAYOUT",
+    "owner": "backend/application and backend/adapters",
+    "setup": "Normal single/multi alert imports into temporary SQLite; local capture, text wordmark and recording SES; missing-metrics compatibility fixture.",
+    "input": "Render single and multi with real local Gemma candidate selection; omit all metrics, omit source context, render provisional, block images, inject arbitrary commands/HTML, and time out model.",
+    "expected": "Subjects unchanged. One branded navy header with colored top border and highest stored badge. Matching count/window alone fills row; no invented scope metrics/replica ratio. Incident ID, reporter vs upstream, UTC timing and stable template ID in compact blocks. Dark wrapping template; optional blue Where to look first, most-useful selection order and at most two canonical read-only code boxes with known source context. Existing scoped detail/chat links only; escaped text; no blank metric tiles, no commands when context missing. Same text/HTML data via capture/SES; prior outbox records preserved, zero live sends and unchanged rules/dedup/cadence."
   }
 ]

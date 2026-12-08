@@ -21,6 +21,10 @@ services:
       CAPTURE_DIR: /data/captured-emails
       DASHBOARD_BASE_URL: ${DASHBOARD_BASE_URL:-}
       EMAIL_DELIVERY_MODE: capture
+      CHAT_BASE_URL: ${CHAT_BASE_URL:-http://host.docker.internal:8081/v1}
+      CHAT_MODEL_ID: ${CHAT_MODEL_ID:-gemma-3-1b-it}
+      CHAT_CONTEXT_TOKENS: ${CHAT_CONTEXT_TOKENS:-2048}
+      CHAT_API_TOKEN: ${CHAT_API_TOKEN:-}
       HF_HOME: /models
       SCORER: ${SCORER:-test}
       AWS_REGION: ${AWS_REGION:-us-east-1}

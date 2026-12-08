@@ -1,0 +1,22 @@
+name: mongodb-error
+format: plain
+pattern: $ts E STORAGE [conn$pid] $error
+fields:
+  ts:
+    type: timestamp
+    tz: UTC
+    format: '%Y-%m-%dT%H:%M:%S.%fZ'
+  pid:
+    type: int
+    min: 100
+    max: 250
+  error:
+    type: choice
+    values:
+    - 'IADEMO-DOC-PEER: a synthetic replica missed three heartbeat intervals'
+    - 'IADEMO-DOC-ALLOC: the scenario volume rejected a document allocation'
+    - 'IADEMO-DOC-POOL: the client discarded its simulated network connections'
+    weights:
+    - 0.6
+    - 0.25
+    - 0.15

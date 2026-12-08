@@ -46,7 +46,11 @@ def initialize():
         if version == 3:
             migration = Path(__file__).with_name("migrations") / "004_chat_generation.sql"
             db.executescript(migration.read_text())
-        elif version != 4:
+            version = 4
+        if version == 4:
+            migration = Path(__file__).with_name("migrations") / "005_email_design.sql"
+            db.executescript(migration.read_text())
+        elif version != 5:
             raise ValueError(f"Unsupported schema version {version}")
         with transaction(db, write=True):
             if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():

@@ -28,7 +28,7 @@ config:
         Name              tail
         Path              /var/log/containers/*_log-generators_logsynth-*.log
         Tag               logsynth,<namespace>,<pod>,<container>
-        Tag_Regex         /(?<pod>[a-z0-9.-]+)_(?<namespace>log-generators)_(?<container>logsynth-(?:nginx|apache|mysql))-[a-f0-9]{64}\.log$
+        Tag_Regex         /(?<pod>[a-z0-9.-]+)_(?<namespace>log-generators)_(?<container>logsynth-(?:nginx|apache|mysql|haproxy|redis|postgres|mongodb))-[a-f0-9]{64}\.log$
         multiline.parser  cri, docker
         DB                /fluent-bit/state/logsynth-tail.db
         DB.Sync           Normal
@@ -43,7 +43,7 @@ config:
         Match  logsynth,*
         Regex  stream ^stdout$
 
-    # Match the three timestamp prefixes and discard LogSynth's CLI summary.
+    # Match the supported timestamp prefixes and discard LogSynth's CLI summary.
     [FILTER]
         Name   grep
         Match  logsynth,*
@@ -60,7 +60,7 @@ config:
         Compression                  none
         Use_Put_Object               On
         Total_File_Size              1M
-        Upload_Timeout               1m
+        Upload_Timeout               5m
         Store_Dir                    /fluent-bit/state/logsynth-s3
         Store_Dir_Limit_Size         100M
         S3_Key_Format_Tag_Delimiters ,

@@ -2,7 +2,7 @@ terraform {
   required_version = ">= 1.5.0"
 
   required_providers {
-    aws     = {
+    aws = {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
@@ -13,7 +13,7 @@ provider "aws" {
   region = var.aws_region
 
   default_tags {
-    tags      = {
+    tags = {
       Project   = "ia-logs"
       ManagedBy = "Terraform"
       Stage     = "milestone-4"

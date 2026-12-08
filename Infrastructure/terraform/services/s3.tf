@@ -76,5 +76,16 @@ resource "aws_s3_bucket_notification" "archive" {
     filter_suffix = "/_SUCCESS.json"
   }
 
+  dynamic "lambda_function" {
+    for_each = var.raw_logan_lambda_arn == null ? [] : [var.raw_logan_lambda_arn]
+    content {
+      id                  = "continuous-raw-logs-to-logan"
+      lambda_function_arn = lambda_function.value
+      events              = ["s3:ObjectCreated:*"]
+      filter_prefix       = "${local.raw_prefix}cluster=${var.raw_logan_cluster}/"
+      filter_suffix       = ".log"
+    }
+  }
+
   depends_on = [aws_sqs_queue_policy.completions]
 }

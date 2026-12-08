@@ -258,22 +258,26 @@ dc4 run --rm --no-deps aws-worker python -m unittest -v evals.test_ses_smoke
 
 ### Readable incident email previews
 
-New digests format their subject and plain-text body once when queued. SES and local capture use that same stored content. Subjects include the stored triggering priority for a single incident, the shared cluster/service for a same-scope digest, or cluster/service counts for mixed scopes. Bodies describe recorded observations and list incident metadata with readable UTC times. Set optional `DASHBOARD_BASE_URL` in deployment configuration to include a dashboard link. Existing queued and sent email records remain unchanged.
+New digests use the approved navy header and bundled IA-Logs logo, a priority-colored top border and right-aligned priority/provisional badge, factual summaries, two-column source metadata, UTC first/last observed times, separate qualifying alert window/count, dark wrapping templates and existing scoped dashboard/chat links. Both HTML and plain text use the same snapshotted facts. Set `DASHBOARD_BASE_URL` to enable the existing incident-investigation link. Schema migration 5 is additive and retains historical queued/sent content.
 
-The capture-only review examples are `docs/email-previews/single.txt` and `docs/email-previews/multi.txt`. They use synthetic P1 assessments and an example recipient in disposable databases, without modifying live alert rules, recipients, scoring or digest timing. No live SES request is made by the following commands:
+The worker reuses the deployment chat URL/model/token and the saved approved endpoint key. The light-blue Where to look first panel shows up to three LLM-assisted, evidence-derived diagnostics in selected usefulness order and at most two separate read-only command boxes; they cannot change priority or triggering facts. Preparation has a hard five-second total deadline per digest. Unavailable, oversized, invalid, truncated or timed-out model responses yield a complete fact-only email. Commands are derived from candidate IDs and known reporting-source metadata, not from model-supplied command text. Verify the current kubectl context targets the recorded cluster before running them. Prepared alternatives are persisted and reused on retry. Capture remains the default and no periodic SES sender is enabled.
+
+Review `docs/email-layout/single.html`, `multi.html` and their `.txt` alternatives. `missing-metrics.html` simulates a snapshot without a recorded matching count; the metrics strip is omitted. `single-no-images.html` removes the logo to check text-only readability. `timeout.html`/`.txt` show a forced timeout fallback. These use synthetic P1 assessment fixtures and `ops@example.test` in disposable databases; they do not change the active database, rules, recipients or scoring. The preview command uses real local Gemma for check selection and records any fact-only timeout/unavailable fallback. No live email is sent:
 
 ```sh
 docker compose -f deploy/compose/compose.yaml build init
-mkdir -p docs/email-previews
-docker run --rm -e PYTHONPATH=/app \
-  --mount "type=bind,source=$PWD/docs/email-previews,target=/results" \
-  ia-logs-backend:m3 python -m evals.email_previews --output /results
+mkdir -p docs/email-layout
+docker run --rm \
+  -e CHAT_BASE_URL=http://host.docker.internal:8081/v1 \
+  -e CHAT_MODEL_ID=gemma-3-1b-it -e CHAT_CONTEXT_TOKENS=2048 \
+  --mount "type=bind,source=$PWD/docs/email-layout,target=/results" \
+  ia-logs-backend:m3 python -m evals.email_previews --output /results --live-llm
 
-docker compose -f deploy/compose/compose.yaml run --rm --no-deps worker \
-  python -m unittest -v evals.test_email_format
+docker run --rm ia-logs-backend:m3 python -m unittest discover -v -s evals -p 'test_*.py'
+python3 -m http.server 8767 --bind 127.0.0.1 --directory docs/email-layout
 ```
 
-Formatting and the existing application regressions passed 41 tests. SES payload equality was tested with a recording client; only local capture generated the previews. Another live send and EKS deployment await review.
+The preview command always injects a model timeout for the timeout artifact; the regression suite also kills an actual stalled child process after five seconds. SES multipart equality uses a recording client. Current implementation results are in `docs/email-layout/verification.md`. Review precedes a separately authorized sample send or EKS deployment. Apply migration 5 through the normal Compose init step before using the updated worker against an existing database; the preview command initializes only disposable databases.
 
 ### Approved investigation-chat default
 

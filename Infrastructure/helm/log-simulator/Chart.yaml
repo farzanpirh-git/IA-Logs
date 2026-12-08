@@ -1,6 +1,6 @@
 apiVersion: v2
 name: log-simulator
-description: LogSynth error log generator Jobs
+description: LogSynth error log generator Deployments
 type: application
-version: 0.2.0
+version: 0.3.0
 appVersion: "0.3.1"

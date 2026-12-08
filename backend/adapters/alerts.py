@@ -70,6 +70,7 @@ class SQLiteAlerts:
             JOIN assessments a ON a.id=t.assessment_id JOIN log_batches b ON b.id=t.batch_id
             JOIN log_sources s ON s.id=b.source_id WHERE t.batch_id=?""", (batch_id,)).fetchall()
         opened = []
+        windows = {}
         for group, cluster, namespace in groups:
             policy, threshold, window = self.policy(group)
             if not eligible("P1", policy):
@@ -91,20 +92,44 @@ class SQLiteAlerts:
             issue = self.db.execute("""INSERT INTO incidents(group_id,cluster,namespace,opened_at,last_seen_at)
                 VALUES (?,?,?,?,?)""", (group, cluster, namespace, recent[0], recent[-1])).lastrowid
             opened.append(issue)
+            # Record the earliest maximum witness of the existing rule; no policy change.
+            peak = peak_window(recent, window)
+            left = 0
+            for right, end in enumerate(recent):
+                while recent[left] <= end - window * 60:
+                    left += 1
+                if right - left + 1 == peak:
+                    windows[issue] = dict(window_start=end-window*60, window_end=end, matching_events=peak)
+                    break
         recipients = [r["email"] for r in self.recipients()]
         if opened and recipients:
             details = []
             for issue in opened:
                 row = self.db.execute("""
-                    SELECT i.id,g.normalized_pattern title,g.service,i.cluster,i.namespace,i.opened_at,i.last_seen_at,
+                    SELECT i.id,i.group_id,g.normalized_pattern title,g.service,i.cluster,i.namespace,i.opened_at,i.last_seen_at,
                         (SELECT min(a.priority) FROM assessments a JOIN batch_templates t ON t.assessment_id=a.id
                          WHERE t.batch_id=? AND a.group_id=i.group_id) priority
                     FROM incidents i JOIN log_groups g ON g.id=i.group_id WHERE i.id=?""", (batch_id, issue)).fetchone()
-                details.append(dict(row))
+                fact = dict(row)
+                fact.update(windows[issue])
+                assessment = self.db.execute("""SELECT a.reason FROM assessments a
+                    JOIN batch_templates t ON t.assessment_id=a.id WHERE t.batch_id=? AND a.group_id=?
+                    ORDER BY a.priority,a.id LIMIT 1""", (batch_id,fact['group_id'])).fetchone()
+                fact['provisional'] = fact['priority']=='P4' and 'Provisional priority' in (assessment['reason'] or '')
+                sources = self.db.execute("""SELECT DISTINCT s.pod,s.container FROM log_events e
+                    JOIN batch_templates t USING(batch_id,logan_template_id) JOIN assessments a ON a.id=t.assessment_id
+                    JOIN log_batches b ON b.id=e.batch_id JOIN log_sources s ON s.id=b.source_id
+                    WHERE a.group_id=? AND s.cluster=? AND s.namespace=? AND e.event_time>? AND e.event_time<=?
+                    AND (? != 'default' OR a.priority='P1')""",
+                    (fact['group_id'],fact['cluster'],fact['namespace'],fact['window_start'],fact['window_end'],self.policy(fact['group_id'])[0])).fetchall()
+                if len(sources)==1:
+                    fact.update(pod=sources[0]['pod'],container=sources[0]['container'])
+                details.append(fact)
             message = format_email(details, os.environ.get("DASHBOARD_BASE_URL"))
-            email = self.db.execute("""INSERT INTO alert_emails(batch_id,recipient_snapshot_json,subject,body)
-                VALUES (?,?,?,?)""", (batch_id, json.dumps(recipients), message["subject"],
-                                     message["body"])).lastrowid
+            email = self.db.execute("""INSERT INTO alert_emails(batch_id,recipient_snapshot_json,subject,body,html_body,facts_json)
+                VALUES (?,?,?,?,?,?)""", (batch_id, json.dumps(recipients), message["subject"],
+                                     message["body"],message["html"],json.dumps(dict(version=1,
+                                         dashboard_url=os.environ.get('DASHBOARD_BASE_URL'),incidents=details)))).lastrowid
             self.db.executemany("INSERT INTO alert_email_incidents VALUES (?,?)", ((email, issue) for issue in opened))
 
     def digests(self, page, size):

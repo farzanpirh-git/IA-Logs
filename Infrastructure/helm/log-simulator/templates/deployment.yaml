@@ -1,0 +1,44 @@
+{{- $root := . }}
+{{- range $sim := .Values.simulators }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $root.Release.Name }}-{{ $sim.name }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $root.Release.Name }}
+      lab.ia-logs/source: {{ $sim.name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ $root.Release.Name }}
+        lab.ia-logs/source: {{ $sim.name }}
+    spec:
+      nodeSelector:
+        ia-logs-role: general
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: logsynth-{{ $sim.name }}
+          image: {{ printf "%s:%s" (required "image.repository is required" $root.Values.image.repository) (required "image.tag is required" $root.Values.image.tag) | quote }}
+          args:
+            - {{ printf "/opt/logsynth/templates/%s-error.yaml" $sim.name | quote }}
+            - "--interval-seconds"
+            - {{ $root.Values.generation.intervalSeconds | quote }}
+            - "--seed"
+            - {{ $sim.seed | quote }}
+          resources:
+            {{- toYaml $root.Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+{{- end }}

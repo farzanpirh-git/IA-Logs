@@ -1,0 +1,12 @@
+# Copy to values.local.yaml. Replace every example before installing.
+backend:
+  image: ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/ia-logs/backend:m4b-v1
+  # Set command/args only if the API overrides its Dockerfile in Compose.
+  # envSecret: ia-logs-app-secrets
+worker:
+  # Set image only if the worker builds from a different context/target.
+  command: [] # Required. Use the command/entrypoint from the repo's aws-worker service.
+frontend:
+  image: ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/ia-logs/frontend:m4b-v1
+gemma:
+  image: ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/ia-logs/gemma:m4b-v1

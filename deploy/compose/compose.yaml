@@ -11,6 +11,10 @@ x-backend: &backend
     SCORER: ${SCORER:-test}
     CAPTURE_DIR: /data/captured-emails
     DASHBOARD_BASE_URL: ${DASHBOARD_BASE_URL:-}
+    CHAT_BASE_URL: ${CHAT_BASE_URL:-http://host.docker.internal:8081/v1}
+    CHAT_MODEL_ID: ${CHAT_MODEL_ID:-gemma-3-1b-it}
+    CHAT_CONTEXT_TOKENS: ${CHAT_CONTEXT_TOKENS:-2048}
+    CHAT_API_TOKEN: ${CHAT_API_TOKEN:-}
   volumes:
     - sqlite:/data
 

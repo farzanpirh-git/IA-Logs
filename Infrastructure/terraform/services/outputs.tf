@@ -16,9 +16,9 @@ output "processed_prefix" {
 
 output "archive_lifecycle_rule_ids" {
   description = "Rule IDs the backend can use to update each expiration policy."
-  value       = {
-    raw         = local.raw_rule_id
-    processed   = local.processed_rule_id
+  value = {
+    raw       = local.raw_rule_id
+    processed = local.processed_rule_id
   }
 }
 

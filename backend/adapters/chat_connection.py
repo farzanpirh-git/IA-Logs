@@ -14,7 +14,7 @@ def configured_endpoint():
     return ChatEndpoint("deployment-chat", os.environ["CHAT_BASE_URL"].rstrip("/"))
 
 
-def request_json(path, payload=None, *, root=False, probe=False):
+def request_json(path, payload=None, *, root=False, probe=False, timeout=None):
     url = urlsplit(configured_endpoint().base_url)
     if url.scheme not in ("https", "http") or not url.hostname or url.username or url.password or url.query or url.fragment:
         raise ValueError("Invalid deployment chat URL")
@@ -25,7 +25,7 @@ def request_json(path, payload=None, *, root=False, probe=False):
     if token := os.environ.get("CHAT_API_TOKEN"):
         headers["Authorization"] = "Bearer " + token
     client = HTTPSConnection if url.scheme == "https" else HTTPConnection
-    connection = client(url.hostname, url.port, timeout=15 if probe else 90)
+    connection = client(url.hostname, url.port, timeout=timeout if timeout is not None else (15 if probe else 90))
     try:
         connection.request("POST" if payload is not None else "GET", base + path,
                            json.dumps(payload) if payload is not None else None, headers)

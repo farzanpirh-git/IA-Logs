@@ -1,0 +1,22 @@
+name: postgres-error
+format: plain
+pattern: '$ts [$pid] ERROR: $error'
+fields:
+  ts:
+    type: timestamp
+    tz: UTC
+    format: '%Y-%m-%dT%H:%M:%S.%fZ'
+  pid:
+    type: int
+    min: 100
+    max: 250
+  error:
+    type: choice
+    values:
+    - 'IADEMO-TX-LOCK: two cart transactions blocked each other'
+    - 'IADEMO-TX-WAL: write-ahead volume exceeded the scenario budget'
+    - 'IADEMO-TX-QUOTA: ordinary client connections reached the scenario quota'
+    weights:
+    - 0.6
+    - 0.25
+    - 0.15

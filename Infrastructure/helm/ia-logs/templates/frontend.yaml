@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ia-logs-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: ia-logs-frontend}
+  template:
+    metadata:
+      labels: {app: ia-logs-frontend}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        ia-logs-role: general
+      containers:
+        - name: frontend
+          image: {{ required "frontend.image is required" .Values.frontend.image | quote }}
+          envFrom:
+            - configMapRef:
+                name: {{ .Values.frontend.envConfigMap }}
+          {{- with .Values.frontend.envSecret }}
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          ports: [{name: http, containerPort: {{ .Values.frontend.port }}}]
+          readinessProbe:
+            tcpSocket: {port: http}
+          resources: {{- toYaml .Values.frontend.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ia-logs-frontend
+spec:
+  type: ClusterIP
+  selector: {app: ia-logs-frontend}
+  ports: [{name: http, port: 3000, targetPort: http}]

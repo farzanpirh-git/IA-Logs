@@ -1,6 +1,6 @@
 data "aws_iam_policy_document" "backend" {
   statement {
-    sid     = "ConsumeLogAnCompletions"
+    sid = "ConsumeLogAnCompletions"
     actions = [
       "sqs:ChangeMessageVisibility",
       "sqs:DeleteMessage",
@@ -11,8 +11,8 @@ data "aws_iam_policy_document" "backend" {
   }
 
   statement {
-    sid       = "ReadArchiveObjects"
-    actions   = ["s3:GetObject", "s3:GetObjectVersion"]
+    sid     = "ReadArchiveObjects"
+    actions = ["s3:GetObject", "s3:GetObjectVersion"]
     resources = [
       "${aws_s3_bucket.archive.arn}/${local.raw_prefix}*",
       "${aws_s3_bucket.archive.arn}/${local.processed_prefix}*",

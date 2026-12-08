@@ -1,0 +1,34 @@
+awsRegion: us-east-1
+sqlite:
+  size: 10Gi
+  fsGroup: 10001
+backend:
+  image: ""
+  port: 8000
+  envConfigMap: ia-logs-backend-env
+  envSecret: ""
+  command: []
+  args: []
+  resources:
+    requests: {cpu: 150m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
+worker:
+  image: ""
+  command: []
+  args: []
+  resources:
+    requests: {cpu: 350m, memory: 768Mi}
+    limits: {cpu: "1", memory: 2Gi}
+frontend:
+  image: ""
+  port: 3000
+  envConfigMap: ia-logs-frontend-env
+  envSecret: ""
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+gemma:
+  image: ""
+  resources:
+    requests: {cpu: 500m, memory: 1536Mi}
+    limits: {cpu: "1500m", memory: 2560Mi}

@@ -1,27 +1,16 @@
 image:
   repository: ""
-  tag: "logsynth-0.3.1-v1"
-  pullPolicy: IfNotPresent
-
+  tag: ""
 generation:
-  rate: 100
-  count: 20000
-
+  intervalSeconds: 10
 simulators:
-  - name: nginx
-    seed: 101
-  - name: apache
-    seed: 202
-  - name: mysql
-    seed: 303
-
+  - {name: nginx, seed: 101}
+  - {name: mysql, seed: 303}
+  - {name: apache, seed: 202}
+  - {name: haproxy, seed: 404}
+  - {name: redis, seed: 505}
+  - {name: postgres, seed: 606}
+  - {name: mongodb, seed: 707}
 resources:
-  requests:
-    cpu: "50m"
-    memory: "64Mi"
-  limits:
-    cpu: "200m"
-    memory: "128Mi"
-
-job:
-  backoffLimit: 0
+  requests: {cpu: 25m, memory: 48Mi}
+  limits: {cpu: 100m, memory: 96Mi}

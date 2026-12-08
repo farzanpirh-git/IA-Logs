@@ -1,0 +1,22 @@
+name: redis-error
+format: plain
+pattern: '$ts redis[$pid]: # $error'
+fields:
+  ts:
+    type: timestamp
+    tz: UTC
+    format: '%Y-%m-%dT%H:%M:%S.%fZ'
+  pid:
+    type: int
+    min: 100
+    max: 250
+  error:
+    type: choice
+    values:
+    - 'IADEMO-CACHE-CLIENT: client disconnected before the cache session opened'
+    - 'IADEMO-CACHE-SNAPSHOT: the scenario snapshot volume exhausted its space budget'
+    - 'IADEMO-CACHE-PEER: simulated replica declined a synchronization handshake'
+    weights:
+    - 0.6
+    - 0.25
+    - 0.15

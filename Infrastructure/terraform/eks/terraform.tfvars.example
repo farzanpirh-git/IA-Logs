@@ -1,0 +1,5 @@
+admin_cidr             = "203.0.113.42/32"
+archive_bucket_name    = "COPY_EXISTING_SERVICES_OUTPUT"
+backend_iam_policy_arn = "COPY_EXISTING_SERVICES_OUTPUT"
+# Keep the existing services region. Defaults to us-east-1.
+# logan_image_digest can be passed at plan time once the image has been pushed.

@@ -266,3 +266,6 @@ CREATE INDEX evidence_by_event ON chat_evidence (event_id);
 
 PRAGMA user_version = 1;
 COMMIT;
+
+-- Forward migration 005 adds nullable alert_emails facts_json (qualification snapshot),
+-- html_body and enrichment_json. Historical subject/body and delivery rows are retained.

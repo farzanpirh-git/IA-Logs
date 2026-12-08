@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ia-logs-backend
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ia-logs-backend
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: ia-logs-backend}
+  template:
+    metadata:
+      labels: {app: ia-logs-backend}
+    spec:
+      serviceAccountName: ia-logs-backend
+      nodeSelector:
+        ia-logs-role: apps
+      securityContext:
+        fsGroup: {{ .Values.sqlite.fsGroup }}
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: api
+          image: {{ required "backend.image is required" .Values.backend.image | quote }}
+          {{- with .Values.backend.command }}
+          command: {{ toJson . }}
+          {{- end }}
+          {{- with .Values.backend.args }}
+          args: {{ toJson . }}
+          {{- end }}
+          ports: [{name: api, containerPort: {{ .Values.backend.port }}}]
+          readinessProbe:
+            tcpSocket: {port: api}
+          envFrom:
+            - configMapRef:
+                name: {{ .Values.backend.envConfigMap }}
+          {{- with .Values.backend.envSecret }}
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          env:
+            - name: AWS_REGION
+              value: {{ .Values.awsRegion | quote }}
+            - name: AWS_DEFAULT_REGION
+              value: {{ .Values.awsRegion | quote }}
+            - name: SQLITE_PATH
+              value: /data/ia-logs.sqlite
+          resources: {{- toYaml .Values.backend.resources | nindent 12 }}
+          volumeMounts:
+            - {name: sqlite, mountPath: /data}
+        - name: worker
+          image: {{ default .Values.backend.image .Values.worker.image | quote }}
+          command: {{ required "worker.command must match the existing Compose aws-worker entrypoint" .Values.worker.command | toJson }}
+          {{- with .Values.worker.args }}
+          args: {{ toJson . }}
+          {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ .Values.backend.envConfigMap }}
+          {{- with .Values.backend.envSecret }}
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          env:
+            - name: AWS_REGION
+              value: {{ .Values.awsRegion | quote }}
+            - name: AWS_DEFAULT_REGION
+              value: {{ .Values.awsRegion | quote }}
+            - name: SQLITE_PATH
+              value: /data/ia-logs.sqlite
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            - {name: sqlite, mountPath: /data}
+      volumes:
+        - name: sqlite
+          persistentVolumeClaim: {claimName: ia-logs-sqlite}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ia-logs-backend
+spec:
+  type: ClusterIP
+  selector: {app: ia-logs-backend}
+  ports: [{name: http, port: 8000, targetPort: api}]

@@ -17,5 +17,5 @@ variable "archive_bucket_name" {
 variable "kubernetes_version" {
   type        = string
   description = "EKS version in standard support in the selected region"
-  default     = "1.35"
+  default     = "1.37"
 }

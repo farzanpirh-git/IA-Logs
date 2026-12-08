@@ -6,19 +6,24 @@ from pathlib import Path
 import tempfile
 
 from backend.adapters.database import connect, transaction
+from backend.adapters.email_payload import prepare
 
 
-def dispatch(db, directory):
+def dispatch(db, directory, checker=None):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     sent = 0
-    with transaction(db, write=True):
-        rows = db.execute("""SELECT * FROM alert_emails WHERE status IN ('pending','failed')
-            AND next_attempt_at <= unixepoch() ORDER BY id""").fetchall()
-        for row in rows:
+    rows = db.execute("""SELECT id FROM alert_emails WHERE status IN ('pending','failed')
+        AND next_attempt_at <= unixepoch() ORDER BY id""").fetchall()
+    for selected in rows:
+        prepared = prepare(db,selected['id'],checker)
+        with transaction(db, write=True):
+            row = db.execute("""SELECT * FROM alert_emails WHERE id=? AND status IN ('pending','failed')
+                AND next_attempt_at <= unixepoch()""",(selected['id'],)).fetchone()
+            if row is None:
+                continue
             target = directory / f"digest-{row['id']}.json"
-            message = dict(id=str(row["id"]), recipients=json.loads(row["recipient_snapshot_json"]),
-                           subject=row["subject"], body=row["body"])
+            message = dict(id=str(row["id"]), recipients=json.loads(row["recipient_snapshot_json"]),**prepared)
             temporary = None
             try:
                 with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as out:

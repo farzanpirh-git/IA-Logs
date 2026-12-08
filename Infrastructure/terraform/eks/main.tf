@@ -17,7 +17,7 @@ provider "aws" {
 # Networking: public-only lab, no NAT Gateway
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
-  version = "~> 6.0"
+  version = "6.9.0"
 
   name = "eks-test-vpc"
   cidr = "10.20.0.0/16"

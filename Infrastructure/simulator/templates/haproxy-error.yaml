@@ -1,0 +1,22 @@
+name: haproxy-error
+format: plain
+pattern: '$ts haproxy[$pid]: [ALERT] $error'
+fields:
+  ts:
+    type: timestamp
+    tz: UTC
+    format: '%Y-%m-%dT%H:%M:%S.%fZ'
+  pid:
+    type: int
+    min: 100
+    max: 250
+  error:
+    type: choice
+    values:
+    - route cart has zero eligible endpoints in this simulation
+    - endpoint cart/replica-2 missed its simulated probe deadline
+    - connection attempt for cart exceeded the route deadline
+    weights:
+    - 0.6
+    - 0.25
+    - 0.15
