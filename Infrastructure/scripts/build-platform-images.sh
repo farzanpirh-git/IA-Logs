@@ -8,7 +8,8 @@ fi
 
 cd "$(dirname "$0")/.."
 tag="$1"
-region="$(terraform -chdir=terraform/eks output -raw aws_region)"
+#region="$(terraform -chdir=terraform/eks output -raw aws_region)"
+region="us-east-1"
 repositories="$(terraform -chdir=terraform/eks output -json ecr_urls)"
 
 image_repo() {

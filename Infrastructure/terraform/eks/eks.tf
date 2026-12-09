@@ -1,3 +1,24 @@
+locals {
+  worker_defaults = {
+    ami_type      = "AL2023_x86_64_STANDARD"
+    capacity_type = "ON_DEMAND"
+    min_size      = 1
+    max_size      = 1
+    desired_size  = 1
+    block_device_mappings = {
+      root = {
+        device_name = "/dev/xvda"
+        ebs = {
+          volume_type           = "gp3"
+          volume_size           = 20
+          encrypted             = true
+          delete_on_termination = true
+        }
+      }
+    }
+  }
+}
+
 module "eks" {
   source             = "terraform-aws-modules/eks/aws"
   version            = "21.30.2"
@@ -34,36 +55,17 @@ module "eks" {
     }
   }
 
-  eks_managed_node_group_defaults = {
-    ami_type      = "AL2023_x86_64_STANDARD"
-    capacity_type = "ON_DEMAND"
-    min_size      = 1
-    max_size      = 1
-    desired_size  = 1
-    block_device_mappings = {
-      root = {
-        device_name = "/dev/xvda"
-        ebs = {
-          volume_type           = "gp3"
-          volume_size           = 20
-          encrypted             = true
-          delete_on_termination = true
-        }
-      }
-    }
-  }
-
   eks_managed_node_groups = {
-    general = {
+    general = merge(local.worker_defaults, {
       instance_types = [var.general_instance_type]
       subnet_ids     = [module.vpc.public_subnets[0]]
       labels         = { "ia-logs-role" = "general" }
-    }
-    apps = {
+    })
+    apps = merge(local.worker_defaults, {
       instance_types = [var.app_instance_type]
-      subnet_ids     = [module.vpc.public_subnets[1]]
+      subnet_ids     = [module.vpc.public_subnets[0]]
       labels         = { "ia-logs-role" = "apps" }
-    }
+    })
   }
 
   depends_on = [aws_iam_role_policy_attachment.ebs]

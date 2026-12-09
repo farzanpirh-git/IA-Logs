@@ -306,5 +306,12 @@
     "setup": "Normal single/multi alert imports into temporary SQLite; local capture, text wordmark and recording SES; missing-metrics compatibility fixture.",
     "input": "Render single and multi with real local Gemma candidate selection; omit all metrics, omit source context, render provisional, block images, inject arbitrary commands/HTML, and time out model.",
     "expected": "Subjects unchanged. One branded navy header with colored top border and highest stored badge. Matching count/window alone fills row; no invented scope metrics/replica ratio. Incident ID, reporter vs upstream, UTC timing and stable template ID in compact blocks. Dark wrapping template; optional blue Where to look first, most-useful selection order and at most two canonical read-only code boxes with known source context. Existing scoped detail/chat links only; escaped text; no blank metric tiles, no commands when context missing. Same text/HTML data via capture/SES; prior outbox records preserved, zero live sends and unchanged rules/dedup/cadence."
+  },
+  {
+    "id": "M4A-STATE-RECOVERY",
+    "owner": "Infrastructure/terraform/services",
+    "setup": "Existing 4A AWS resources in account 123456789012/us-east-1, deleted local services state, profile ia-logs; raw trigger disabled.",
+    "input": "Declare optional raw_logan_lambda_arn and raw_logan_cluster, validate, verify identity/region and live resource IDs/settings, import each matching address, list state and inspect refreshed Terraform plan.",
+    "expected": "Validation passes. Recovered local state includes 12 configured resources: six S3 resources, two queues, two queue-policy resources, SES sender identity and backend IAM policy. Raw Lambda notification stays absent with null ARN. Existing AWS resources are not created, updated or deleted by recovery; plan differences are reported, no apply. State/inputs/plan/checkpoints remain ignored locally."
   }
 ]

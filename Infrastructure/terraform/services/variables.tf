@@ -69,3 +69,15 @@ variable "backend_role_name" {
   type        = string
   default     = null
 }
+
+variable "raw_logan_lambda_arn" {
+  description = "Optional existing LogAn Lambda ARN. Null keeps the raw-log trigger disabled, including during state recovery."
+  type        = string
+  default     = null
+}
+
+variable "raw_logan_cluster" {
+  description = "Cluster segment in the raw-log prefix when the optional LogAn trigger is enabled."
+  type        = string
+  default     = "eks-log-test"
+}

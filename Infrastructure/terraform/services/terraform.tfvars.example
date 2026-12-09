@@ -11,3 +11,7 @@ ses_sandbox_recipient_emails = []
 # raw_retention_days       = 30
 # processed_retention_days = 30
 # backend_role_name        = "existing-backend-workload-role"
+
+# Keep disabled until services state recovery and its plan are reviewed.
+raw_logan_lambda_arn = null
+raw_logan_cluster    = "eks-log-test"
