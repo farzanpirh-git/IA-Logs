@@ -83,7 +83,6 @@ def main():
  assert all(not db.execute('SELECT 1 FROM incidents WHERE group_id=?',(g,)).fetchone() for g in p4_groups)
  # Export the exact prepared alternatives for local browser review.
  out=root/'preview';out.mkdir()
- logo=Path('/app/backend/assets/ia-logs-email-logo.png');shutil.copyfile(logo,out/'ia-logs-logo.png')
  (out/'single.html').write_text(message['html'])
  (out/'single-canonical.html').write_text(message['html'])
  (out/'single.txt').write_text(message['subject']+'\n\n'+message['body'])

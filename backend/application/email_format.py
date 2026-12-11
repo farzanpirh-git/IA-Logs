@@ -120,7 +120,7 @@ def format_email(incidents, dashboard_url=None):
     html += '<style>@media only screen and (max-width:540px){.email-pad{padding:20px 16px!important}.fact-cell{display:block!important;width:100%!important;box-sizing:border-box}.brand-copy{display:block!important;font-size:14px!important}.priority-cell{width:112px!important}.email-title{font-size:22px!important}.email-action{display:block!important;text-align:center!important;margin:8px 0!important}}</style></head>'
     html += '<body style="margin:0;background:#edf2f7;color:#18243a;font-family:Arial,Helvetica,sans-serif"><table role="presentation" style="width:100%;border-collapse:collapse"><tr><td align="center" style="padding:20px 6px">'
     html += f'<table role="presentation" style="width:100%;max-width:760px;background:#fff;border:1px solid #dce3ed;border-top:5px solid {color};border-spacing:0;border-radius:12px;table-layout:fixed">'
-    html += '<tr><td class="email-pad" style="padding:10px 24px;background:#10182d;border-radius:6px 6px 0 0"><table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:middle">'
+    html += '<tr><td class="email-pad" style="padding:20px 24px;background:#10182d;border-radius:6px 6px 0 0"><table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:middle">'
     html += '<span class="brand-copy" style="display:inline-block;vertical-align:middle;color:#fff;font-size:17px;line-height:1.5"><strong>IA-Logs</strong><br><span style="color:#bdc8dd">Incident Alert</span></span>'
     html += f'</td><td class="priority-cell" style="width:170px;text-align:right;vertical-align:middle">{badge}</td></tr></table></td></tr>'
     if intro:

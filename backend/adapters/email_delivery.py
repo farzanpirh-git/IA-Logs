@@ -1,4 +1,5 @@
 import json
+import re
 from email.message import EmailMessage
 from email.policy import SMTP
 
@@ -53,7 +54,9 @@ class SES:
             mime['From'] = address
             mime['To'] = address
             mime.set_content(message['body'])
-            mime.add_alternative(message['html'],subtype='html')
+            # Old outbox records can still reference the retired inline image.
+            html = re.sub(r"""<img\b[^>]*\bsrc=["']cid:ia-logs-logo["'][^>]*>""", '', message['html'], flags=re.I)
+            mime.add_alternative(html,subtype='html')
             content = dict(Raw=dict(Data=mime.as_bytes()))
         else:
             content = dict(Simple=dict(Subject=dict(Data=message["subject"], Charset="UTF-8"),
