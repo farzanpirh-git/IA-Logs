@@ -16,4 +16,4 @@ upstream chart archives are distribution artifacts with their own terms.
 | Next.js and React | 16.5.0 and 19.3.1 | MIT in `package-lock.json`. The lock also records native image dependencies under LGPL/MPL and other licenses. Inventory actual runtime files and preserve their license and notice material before distributing an image. |
 | Python dependencies and Terraform providers/modules | See `backend/requirements.txt`, `Infrastructure/logan-lambda/requirements.txt`, Terraform root module versions and `.terraform.lock.hcl` | The test LogAn image resolves PyTorch 2.6.0+cpu (BSD) and patool 1.15.0 (GPL in wheel metadata). The patool wheel includes no license file. Confirm its exact terms and corresponding source obligations before distributing that image. Inventory resolved dependencies, native libraries and notices for each distributed platform. |
 
-The release uses a text wordmark and independently authored synthetic simulator scenarios.
+The release uses the IA-Logs wordmark as text and original synthetic scenarios for the six other simulator templates.
