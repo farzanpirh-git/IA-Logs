@@ -2,6 +2,7 @@ from contextlib import contextmanager, closing
 import os
 from pathlib import Path
 import sqlite3
+from secrets import token_urlsafe
 
 from argon2 import PasswordHasher
 
@@ -72,7 +73,18 @@ def initialize():
                         pass
                     else:
                         raise RuntimeError("Rotate the local default account before using this database on EKS")
-            if fresh:
+            setup_file = os.environ.get("IA_LOGS_LOCAL_SETUP_FILE") if profile == "local" else None
+            if fresh and setup_file:
+                path = Path(setup_file)
+                if not path.is_absolute():
+                    raise ValueError("Local setup requires an absolute token path")
+                if not path.exists():
+                    temporary = path.with_suffix(".tmp")
+                    temporary.unlink(missing_ok=True)
+                    with open(temporary, "x", opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+                        out.write(token_urlsafe(32) + "\n")
+                    temporary.replace(path)
+            elif fresh:
                 db.execute("INSERT INTO users(username,password_hash) VALUES ('admin',?)",
                            (passwords.hash(bootstrap),))
             from backend.adapters.settings import SQLiteSettings

@@ -1,4 +1,5 @@
 """Real candidate import/alert/email smoke test. No direct email insertion or live sender."""
+import argparse
 from contextlib import redirect_stdout
 from dataclasses import asdict
 import hashlib
@@ -29,11 +30,16 @@ def counts(db):
 
 
 def main():
- root=Path(sys.argv[1]);assert os.environ.get('EMAIL_DELIVERY_MODE')=='capture'
+ parser=argparse.ArgumentParser(description=__doc__)
+ parser.add_argument('root',type=Path)
+ parser.add_argument('--capture-dir',type=Path)
+ args=parser.parse_args()
+ root=args.root;assert os.environ.get('EMAIL_DELIVERY_MODE')=='capture'
  db=connect();assert db.execute('SELECT count(*) FROM log_events').fetchone()[0]==0
  with transaction(db,write=True):
   db.execute("INSERT INTO alert_recipients(email) VALUES ('oncall@example.test')")
-  SQLiteSettings(db).save_endpoint('deployment-chat')
+  if os.environ.get('CHAT_BASE_URL'):
+   SQLiteSettings(db).save_endpoint('deployment-chat')
  cases=json.loads((root/'cases.json').read_text())
  stages={}
  for name,chosen in [('p1',[cases[0]]),('p4',[cases[1]]),('all',cases)]:
@@ -44,16 +50,18 @@ def main():
    raw=Path(case['rawKey']);(stage/raw.parent).mkdir(parents=True,exist_ok=True);shutil.copyfile(root/raw,stage/raw)
   (stage/'cases.json').write_text(json.dumps(chosen,indent=2)+'\n');stages[name]=stage
  # Warm through the existing connection-test completion path, without storing a chat.
- try:
-  warm=complete([dict(role='user',content='Reply OK.')],probe=True)
-  preflight=dict(status='available',result=asdict(warm))
- except Exception as error:preflight=dict(status='unavailable',error=str(error))
+ preflight=dict(status='unconfigured')
+ if os.environ.get('CHAT_BASE_URL'):
+  try:
+   warm=complete([dict(role='user',content='Reply OK.')],probe=True)
+   preflight=dict(status='available',result=asdict(warm))
+  except Exception as error:preflight=dict(status='unavailable',error=str(error))
  first_import=imported(stages['p1']);assert first_import['events']==6
  run(stages['p1'],root)
  assert dict(db.execute('SELECT priority,count(*) FROM candidate_final GROUP BY priority'))==dict(P1=6)
  assert db.execute('SELECT count(*) FROM incidents').fetchone()[0]==1
  assert db.execute('SELECT count(*) FROM alert_emails').fetchone()[0]==1
- capture=root/'capture';assert dispatch(db,capture)==1
+ capture=args.capture_dir or root/'capture';assert dispatch(db,capture)==1
  message=json.loads((capture/'digest-1.json').read_text());row=dict(db.execute('SELECT * FROM alert_emails').fetchone())
  assert row['status']=='sent' and row['provider_message_id']=='digest-1.json'
  assert message['subject']==row['subject'] and message['body']==row['body'] and message['html']==row['html_body']

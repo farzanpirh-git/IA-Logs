@@ -81,13 +81,16 @@ class SQLiteChat:
             events, assessments = repo.events(report, identifier)
             by_id = {a["id"]: a for a in assessments}
             for event in events[:1]:
-                assessment = by_id[event["assessmentId"]]
+                if "finalPriority" in event:
+                    priority = {"priority": event["finalPriority"]}
+                else:
+                    assessment = by_id[event["assessmentId"]]
+                    priority = {"priority": assessment["priority"], "provisional": assessment.get("provisional", False)}
                 run = self.db.execute("SELECT b.run_name FROM log_batches b JOIN log_events e ON e.batch_id=b.id WHERE e.id=?", (event["id"],)).fetchone()[0]
                 provenance = dict(run=run)
-                if run.startswith("logsynth-") and event["source"]["pod"].startswith("logsynth-"):
+                if run.startswith(("logsynth-", "local-pilot-")) and event["source"]["pod"].startswith("logsynth-"):
                     provenance["synthetic"] = True
-                lines.append(dict(provenance=provenance, templateId=identifier, eventId=event["id"], priority=assessment["priority"],
-                                  provisional=assessment.get("provisional", False),
+                lines.append(dict(provenance=provenance, templateId=identifier, eventId=event["id"], **priority,
                                   normalizedPattern=group["template"]["normalizedPattern"][:300],
                                   matchingEvents=group["eventCount"], timestamp=event["timestamp"],
                                   source=event["source"], text=event["originalText"][:180]))

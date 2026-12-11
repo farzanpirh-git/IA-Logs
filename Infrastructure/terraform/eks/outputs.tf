@@ -16,13 +16,8 @@ output "fluentbit_role_arn" {
 }
 
 output "fluentbit_values" {
-  description = "Helm values for Fluent Bit with the archive and IRSA settings"
+  description = "Nonsecret Helm values for Fluent Bit archive configuration"
   value = yamlencode({
-    serviceAccount = {
-      annotations = {
-        "eks.amazonaws.com/role-arn" = aws_iam_role.fluentbit.arn
-      }
-    }
     env = [
       { name = "ARCHIVE_BUCKET", value = data.aws_s3_bucket.archive.id },
       { name = "ARCHIVE_REGION", value = var.aws_region },

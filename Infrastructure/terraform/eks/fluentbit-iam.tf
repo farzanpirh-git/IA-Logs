@@ -1,48 +1,13 @@
-locals {
-  eks_oidc_issuer = replace(
-    module.eks.cluster_oidc_issuer_url,
-    "https://",
-    ""
-  )
-}
-
-data "aws_iam_policy_document" "fluentbit_assume" {
-  statement {
-    effect = "Allow"
-
-    actions = [
-      "sts:AssumeRoleWithWebIdentity"
-    ]
-
-    principals {
-      type = "Federated"
-      identifiers = [
-        module.eks.oidc_provider_arn
-      ]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "${local.eks_oidc_issuer}:aud"
-      values   = ["sts.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "${local.eks_oidc_issuer}:sub"
-      values = [
-        "system:serviceaccount:logging:fluent-bit"
-      ]
-    }
-  }
-}
-
 resource "aws_iam_role" "fluentbit" {
-  name = "ia-logs-fluentbit-s3"
+  name               = "ia-logs-fluentbit-s3"
+  assume_role_policy = data.aws_iam_policy_document.pod_identity.json
+}
 
-  assume_role_policy = (
-    data.aws_iam_policy_document.fluentbit_assume.json
-  )
+resource "aws_eks_pod_identity_association" "fluentbit" {
+  cluster_name    = module.eks.cluster_name
+  namespace       = "logging"
+  service_account = "fluent-bit"
+  role_arn        = aws_iam_role.fluentbit.arn
 }
 
 data "aws_s3_bucket" "archive" {

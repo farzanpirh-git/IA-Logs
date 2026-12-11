@@ -1,7 +1,0 @@
-**
-!backend/
-!backend/**
-!evals/
-!evals/**
-**/__pycache__
-**/*.pyc

@@ -1,5 +1,6 @@
 # Copy to values.local.yaml and use your verified ECR image digests.
-# Create backend.local.env/frontend.local.env ConfigMaps first (see README).
+# Build the ConfigMaps from backend/frontend.configmap.env.example.
+# Store optional CHAT_API_TOKEN in backend.envSecret and use EKS Pod Identity for AWS.
 # The bootstrap Secret is private and must contain key bootstrap-admin-password.
 backend:
   image: ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/ia-logs/backend:m4b-v1

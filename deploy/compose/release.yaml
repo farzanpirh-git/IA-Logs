@@ -1,0 +1,101 @@
+name: ia-logs-release
+
+x-backend: &backend
+  image: ${COMPOSE_PROJECT_NAME:-ia-logs-release}-backend:local
+  build:
+    context: ../..
+    dockerfile: backend/Dockerfile
+    target: local
+  environment: &backend-env
+    IA_LOGS_PROFILE: local
+    SQLITE_PATH: /data/ia-logs.sqlite
+    HF_HOME: /models
+    SCORER: kev
+    KEV_INTRA_OP_THREADS: "2"
+    CANDIDATE_PRIORITY_POLICY: final-priority-v2
+    EMAIL_DELIVERY_MODE: capture
+    CAPTURE_DIR: /data/captured-emails
+    DASHBOARD_BASE_URL: http://127.0.0.1:${WEB_PORT:-3000}
+    ARCHIVE_BUCKET: ""
+    RAW_PREFIX: raw/logsynth/
+    PROCESSED_PREFIX: processed/logan/
+    CHAT_BASE_URL: ${CHAT_BASE_URL:-}
+    CHAT_MODEL_ID: ${CHAT_MODEL_ID:-gemma-3-1b-it}
+    CHAT_API_TOKEN: ${CHAT_API_TOKEN:-}
+    CHAT_CONTEXT_TOKENS: ${CHAT_CONTEXT_TOKENS:-2048}
+    CHAT_MAX_OUTPUT_TOKENS: ${CHAT_MAX_OUTPUT_TOKENS:-512}
+    AWS_EC2_METADATA_DISABLED: "true"
+    AWS_SHARED_CREDENTIALS_FILE: /dev/null
+    AWS_CONFIG_FILE: /dev/null
+  volumes: [sqlite:/data]
+
+x-setup: &setup
+  <<: *backend
+  environment:
+    <<: *backend-env
+    IA_LOGS_LOCAL_SETUP_FILE: /setup/admin-token
+  volumes: [sqlite:/data, setup-token:/setup]
+
+services:
+  init:
+    <<: *setup
+    command: python -m backend.adapters.database
+  setup:
+    <<: *setup
+    profiles: [setup]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    entrypoint: [python, -m, backend.adapters.local_setup]
+    stdin_open: true
+    tty: true
+    logging: {driver: none}
+  api:
+    <<: *backend
+    depends_on:
+      init: {condition: service_completed_successfully}
+    command: uvicorn backend.api.main:app --host 0.0.0.0 --port 8000 --no-access-log
+  web:
+    build: ../../apps/web/frontend-app
+    depends_on: [api]
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/v1/auth/session').then(r => process.exit(r.status === 401 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  worker:
+    <<: *backend
+    profiles: [import]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    volumes: [sqlite:/data, models:/models, demo:/demo]
+    command: python -m backend.worker.archive /demo
+  logsynth:
+    profiles: [demo]
+    build: ../../Infrastructure/simulator
+    network_mode: none
+    user: "0"
+    volumes:
+      - demo:/demo
+      - ../../Infrastructure/simulator/templates:/templates:ro
+      - ../../evals:/evals:ro
+    entrypoint: [python, /evals/local_scoring_pilot_data.py]
+    command: [generate, /demo, --catalog, /evals/fixtures/candidate-email-smoke.json]
+  logan:
+    profiles: [demo]
+    build: ../../Infrastructure/logan-lambda
+    network_mode: none
+    cpus: 2
+    mem_limit: 3g
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - demo:/demo
+      - ../../evals:/evals:ro
+    entrypoint: [python, /evals/local_scoring_pilot_data.py]
+    command: [process, /demo]
+volumes:
+  sqlite:
+  setup-token:
+  models:
+  demo:

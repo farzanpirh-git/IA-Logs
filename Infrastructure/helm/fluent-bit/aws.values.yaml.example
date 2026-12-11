@@ -1,0 +1,12 @@
+# Render-only examples for the nonsecret fluentbit_values Terraform output.
+env:
+  - name: ARCHIVE_BUCKET
+    value: example-ia-logs-archive
+  - name: ARCHIVE_REGION
+    value: us-east-1
+  - name: CLUSTER_NAME
+    value: example-ia-logs
+  - name: NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
