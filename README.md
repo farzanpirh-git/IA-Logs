@@ -10,15 +10,9 @@ Open the ranked pattern from the overview, expand an event to check its source a
 
 ## How it fits together
 
-```mermaid
-flowchart LR
-    logs["Synthetic or Kubernetes logs"] --> archive["LogAn templates and events"]
-    archive --> worker["Worker: import, priority, alerts"]
-    worker --> db["SQLite"]
-    db --> app["FastAPI and Next.js"]
-    app --> chat["Scoped chat"]
-    db --> mail["Incident digest"]
-```
+![IA-Logs architecture. Logs flow through LogAn and a scoring worker into SQLite, which feeds the dashboard and incident digests. The dashboard opens scoped chat.](docs/readme-architecture.svg)
+
+[Editable Mermaid source](docs/readme-architecture.mmd)
 
 ## Try the local demo
 

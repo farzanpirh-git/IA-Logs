@@ -1,0 +1,7 @@
+flowchart LR
+    logs["Synthetic or<br/>Kubernetes logs"] --> archive["LogAn templates<br/>and events"]
+    archive --> worker["Worker: import,<br/>priority, alerts"]
+    worker --> db["SQLite"]
+    db --> app["FastAPI and<br/>Next.js"]
+    app --> chat["Scoped chat"]
+    db --> mail["Incident<br/>digest"]
