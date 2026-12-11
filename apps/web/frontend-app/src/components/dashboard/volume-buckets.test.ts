@@ -53,3 +53,15 @@ test("Last 90 days keeps the supplied 7-day interval and all priority totals", (
     63_000,
   );
 });
+
+test("Legacy Unassessed events fold into the final P4 category", () => {
+  const [bin] = describeVolumeBuckets({
+    scope: { from: "2026-12-10T12:00:00Z", to: "2026-12-10T12:01:00Z" },
+    intervalSeconds: 60,
+    buckets: [{ startAt: "2026-12-10T12:00:00Z", counts: { P1: 0, P2: 0, P3: 0, P4: 2, unassessed: 3 } }],
+  });
+  assert.deepEqual(bin.counts, [0, 0, 0, 5]);
+  assert.equal(bin.total, 5);
+  assert.ok(bin.tooltip.includes("P4: 5"));
+  assert.ok(!bin.tooltip.includes("Unassessed"));
+});

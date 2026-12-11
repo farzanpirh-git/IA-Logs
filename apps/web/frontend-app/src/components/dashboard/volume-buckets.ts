@@ -21,13 +21,10 @@ export function describeVolumeBuckets(
     const end = formatUtc(
       Math.min(bucketStart + report.intervalSeconds * 1000, to),
     );
-    const counts = volumePriorities.map((priority) => bucket.counts[priority]);
+    const counts = volumePriorities.map((priority) => (bucket.counts[priority] ?? 0) + (priority === "P4" ? (bucket.counts.unassessed ?? 0) : 0));
     const total = counts.reduce((sum, count) => sum + count, 0);
     const priorityCounts = volumePriorities
-      .map(
-        (priority) =>
-          priority + ": " + bucket.counts[priority].toLocaleString("en-US"),
-      )
+      .map((priority, index) => priority + ": " + counts[index].toLocaleString("en-US"))
       .join(" · ");
     return {
       start,

@@ -1,5 +1,6 @@
 """Pinned Kev encoding derived from the supplied incident_risk_confidence.py."""
 import json
+import os
 import re
 from pathlib import Path
 
@@ -16,10 +17,16 @@ class Kev:
         from tokenizers import Tokenizer
         from huggingface_hub import snapshot_download
         self.np = np
-        root = Path(local or snapshot_download(REPO, revision='5a827091b3d58fe4fdfc02a5a5b2ce364047d678', allow_patterns=['config.json','tokenizer.json','onnx/model_q4.onnx*']))
+        root = Path(local or os.environ.get('KEV_MODEL_DIR') or snapshot_download(REPO, revision='5a827091b3d58fe4fdfc02a5a5b2ce364047d678', allow_patterns=['config.json','tokenizer.json','onnx/model_q4.onnx*']))
         self.tokenizer = Tokenizer.from_file(str(root/'tokenizer.json'))
         self.ids = json.loads((root/'config.json').read_text())['kev']['delimiter_ids']
-        self.session = ort.InferenceSession(str(root/'onnx/model_q4.onnx'), providers=['CPUExecutionProvider'])
+        options = ort.SessionOptions()
+        if threads := os.environ.get('KEV_INTRA_OP_THREADS'):
+            if not threads.isdigit() or not 1 <= int(threads) <= 64:
+                raise ValueError('KEV_INTRA_OP_THREADS must be 1 through 64')
+            options.intra_op_num_threads = int(threads)
+            options.inter_op_num_threads = 1
+        self.session = ort.InferenceSession(str(root/'onnx/model_q4.onnx'), sess_options=options, providers=['CPUExecutionProvider'])
     def encode(self, text):
         text = re.sub(r'<\|([A-Za-z0-9_]+)\|>', r'<¦\1¦>', text)
         ids = self.tokenizer.encode(text, add_special_tokens=False).ids

@@ -1,0 +1,3 @@
+*.local.yaml
+*.local.env
+*.generated.yaml

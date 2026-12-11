@@ -17,7 +17,7 @@ import type {
 import { missing, paginate, withQuery } from "./read-utils";
 import { requireMockWorkspace } from "./write-utils";
 
-const ranks: Priority[] = ["P1", "P2", "P3", "P4"];
+const ranks: (Priority | "unassessed")[] = ["P1", "P2", "P3", "P4"];
 const sourceKeys = [
   "cluster",
   "namespace",
@@ -42,7 +42,7 @@ export function selectMockReport(scope: ReportScope) {
     !(from < to) ||
     !scope.from.endsWith("Z") ||
     !scope.to.endsWith("Z") ||
-    (scope.priority && !ranks.includes(scope.priority)) ||
+    (scope.priority && !([...ranks, "unassessed"] as string[]).includes(scope.priority)) ||
     (scope.minEventsPerMinute !== undefined &&
       (!Number.isFinite(scope.minEventsPerMinute) ||
         scope.minEventsPerMinute < 0))
@@ -56,7 +56,7 @@ export function selectMockReport(scope: ReportScope) {
   const { events, templates, assessments } = readLogFixtures();
   const byAssessment = new Map(assessments.map((item) => [item.id, item]));
   const priorityOf = (event: LogEvent) =>
-    byAssessment.get(event.assessmentId)!.priority;
+    byAssessment.get(event.assessmentId ?? "")!.priority;
   let sources = events;
   const sourceOptions: SourceOptions = {
     clusters: [],

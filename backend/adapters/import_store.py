@@ -80,7 +80,9 @@ class SQLiteImportStore:
             WHERE batch_id=? GROUP BY batch_id,logan_template_id,event_time/60""", (batch_id,))
 
         from backend.adapters.alerts import SQLiteAlerts
-        SQLiteAlerts(self.db).evaluate(batch_id)
+        from backend.adapters.candidate_config import enabled
+        if not enabled():
+            SQLiteAlerts(self.db).evaluate(batch_id)
 
     def totals(self):
         return dict(self.db.execute("""SELECT

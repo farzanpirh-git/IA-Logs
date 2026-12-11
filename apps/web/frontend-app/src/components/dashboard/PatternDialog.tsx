@@ -60,22 +60,12 @@ export default function PatternDialog({
         <div className={stack}>
           <section className={item + " bg-[#f3f7fd]"}>
             <div className={actions}>
-              {detail.row && <PriorityBadge level={detail.row.priority} provisional={detail.row.provisional} />}
+              {detail.row && <PriorityBadge level={detail.row.priority} provisional={detail.row.provisional} assessmentState={detail.row.assessmentState} />}
               <small className={small}>{detail.template.service}</small>
             </div>
             <h3 className="text-base font-bold">
               {detail.template.normalizedPattern}
             </h3>
-            {detail.assessments.map((assessment) => (
-              <div key={assessment.id} className="mt-2">
-                <p>{assessment.reason}</p>
-                <p className={small}>
-                  Model <span className="font-mono">{assessment.modelVersion}</span>
-                  {" · "}Scoring set {assessment.scoringSetVersion}
-                  {" · "}Confidence {assessment.confidence === null ? "unavailable" : (assessment.confidence * 100).toFixed(1) + "%"}
-                </p>
-              </div>
-            ))}
             <small className={small}>
               {detail.row ? (
                 <>

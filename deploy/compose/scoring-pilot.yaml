@@ -1,0 +1,52 @@
+name: ia-logs-scoring-pilot
+x-backend: &backend
+  image: ia-logs-scoring-pilot-backend:local
+  build:
+    context: ../..
+    dockerfile: deploy/compose/Dockerfile.pilot
+  environment: &env
+    IA_LOGS_PROFILE: local
+    CANDIDATE_PRIORITY_POLICY: ${CANDIDATE_PRIORITY_POLICY:-}
+    LOCAL_HAPROXY_PILOT: '1'
+    LOCAL_MYSQL_PILOT: ${LOCAL_MYSQL_PILOT:-0}
+    SQLITE_PATH: /data/ia-logs.sqlite
+    SCORER: kev
+    KEV_INTRA_OP_THREADS: '2'
+    KEV_MODEL_DIR: /opt/ia-logs/models/kev
+    HF_HUB_OFFLINE: '1'
+    EMAIL_DELIVERY_MODE: capture
+    CAPTURE_DIR: /data/captured-emails
+    AWS_EC2_METADATA_DISABLED: 'true'
+    AWS_SHARED_CREDENTIALS_FILE: /dev/null
+    AWS_CONFIG_FILE: /dev/null
+  volumes:
+    - sqlite:/data
+  networks: [pilot]
+services:
+  init:
+    <<: *backend
+    command: python -m backend.adapters.database
+  api:
+    <<: *backend
+    depends_on:
+      init: {condition: service_completed_successfully}
+    command: uvicorn backend.api.main:app --host 0.0.0.0 --port 8000 --no-access-log
+  worker:
+    <<: *backend
+    profiles: [import]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    volumes:
+      - sqlite:/data
+      - ${PILOT_ARCHIVE:?Set PILOT_ARCHIVE to a fresh absolute directory}:/archive:ro
+    command: python -m backend.worker.archive /archive
+  web:
+    image: ia-logs-scoring-pilot-web:local
+    build: ../../apps/web/frontend-app
+    depends_on: [api]
+    ports: ['127.0.0.1:${PILOT_PORT:-3103}:3000']
+    networks: [pilot]
+networks:
+  pilot: {driver: bridge}
+volumes:
+  sqlite:

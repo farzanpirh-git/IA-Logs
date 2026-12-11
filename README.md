@@ -314,3 +314,49 @@ node evals/check_chat_render.mjs
 docker compose -f deploy/compose/compose.yaml run --rm --no-deps worker \
   python -m evals.gemma_chat_check
 ```
+
+## Local scoring display and HAProxy pilot
+
+The isolated review setup distinguishes **Unassessed · insufficient evidence** from assessed P4 and projects a source-validated local HAProxy investigation suggestion separately from Kev. It uses fresh LogSynth → local LogAn → normal Parquet import with real Kev, a fresh Compose SQLite volume and no AWS credentials. It does not deploy or change the main database or alerts.
+
+From the repo root, use an unused port and a fresh project name:
+
+```sh
+PILOT_PROJECT="ia-logs-scoring-pilot-$(date -u +%Y%m%d%H%M%S)" \
+PILOT_PORT=3104 scripts/run_local_scoring_pilot.sh
+```
+
+See [the measured pilot results and review commands](docs/milestone-4b/local-scoring-pilot-2026-12-10.md). Raw generated data, temporary credentials and run evidence stay under ignored `.local-scoring-pilot/`.
+
+## Seven-service local scoring evaluation
+
+Compare captured current Kev input/questions (A), cleaner evidence/current questions (B), and cleaner evidence/observable questions (C) using frozen development/held-out labels. The optional MySQL rule is independently source checked and remains a local advisory suggestion alongside HAProxy; no active scoring or email policy changes.
+
+```sh
+PILOT_SUITE=seven-service \
+PILOT_PROJECT="ia-logs-seven-$(date -u +%Y%m%d%H%M%S)" \
+PILOT_PORT=3106 scripts/run_local_scoring_pilot.sh
+```
+
+[Measured A/B/C results, per-case table and reproduction commands](docs/milestone-4b/seven-service-evaluation-2026-12-11/report.md). Requires the cached local images from 4B preparation, no AWS credentials or EKS. Uses its own fresh Compose volume and generated LogSynth/LogAn archive.
+
+
+## Current local candidate: final-priority-v2
+
+The latest isolated candidate uses four final dashboard priorities (P1–P4), with P4 as the last fallback for missing or insufficient evidence. Internal reasons stay in local diagnostics. P1–P3 criteria and source checks are unchanged; the main database and EKS policy are not switched by these experiments. The earlier scoring-pilot reports above describe historical stages.
+
+- [Four-priority verification and exact rerun commands](docs/milestone-4b/four-priority-fallback-2026-12-11/report.md): 43 scenarios, 116 events, P1=12/P2=37/P3=9/P4=58; replay and capture checks.
+- [Branded incident email verification](docs/milestone-4b/email-candidate-v2-2026-12-11/report.md): one fresh captured P1 email, zero duplicate replay emails, and zero P4 emails.
+- [Saved email image for documentation](docs/milestone-4b/email-candidate-v2-2026-12-11/incident-email-preview.jpg).
+
+Use a fresh isolated project and available port, from the repository root:
+
+```sh
+PILOT_SUITE=final-policy PILOT_PROJECT="ia-logs-final-$(date -u +%Y%m%d%H%M%S)" \
+PILOT_PORT=3112 bash scripts/run_local_scoring_pilot.sh
+
+PILOT_PROJECT="ia-logs-email-$(date -u +%Y%m%d%H%M%S)" \
+PILOT_PORT=3113 bash scripts/run_candidate_email_smoke.sh
+```
+
+Cached local images are required; these tests do not require AWS credentials. Private databases, credentials, local run folders, Terraform state and generated deployment bindings remain Git-ignored.

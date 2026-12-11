@@ -135,7 +135,7 @@ def report_query(
     page: Annotated[int, Query(ge=1)] = 1, pageSize: Annotated[int, Query(ge=1, le=100)] = 25,
     cluster: str | None = None, namespace: str | None = None, node: str | None = None,
     pod: str | None = None, container: str | None = None, service: str | None = None,
-    priority: Literal["P1", "P2", "P3", "P4"] | None = None, search: str | None = None,
+    priority: Literal["P1", "P2", "P3", "P4", "unassessed"] | None = None, search: str | None = None,
     minEventsPerMinute: Annotated[float | None, Query(ge=0, allow_inf_nan=False)] = None,
 ):
     since, until = utc_bound(start), utc_bound(to)

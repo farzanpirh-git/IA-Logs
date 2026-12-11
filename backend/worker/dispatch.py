@@ -54,7 +54,7 @@ def dispatch(db, directory, checker=None):
 
 
 if __name__ == "__main__":
-    if os.environ.get("IA_LOGS_PROFILE") != "local":
-        raise RuntimeError("This dispatcher captures local messages only")
+    if os.environ.get("IA_LOGS_PROFILE") not in ("local", "eks") or os.environ.get("EMAIL_DELIVERY_MODE", "capture") != "capture":
+        raise RuntimeError("This dispatcher requires local capture delivery mode")
     with closing(connect()) as db:
         print(json.dumps(dict(captured=dispatch(db, os.environ["CAPTURE_DIR"]))))

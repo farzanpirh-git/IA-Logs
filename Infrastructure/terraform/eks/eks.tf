@@ -49,7 +49,7 @@ module "eks" {
     eks-pod-identity-agent = { before_compute = true }
     aws-ebs-csi-driver = {
       pod_identity_association = [{
-        role_arn        = aws_iam_role.ebs.arn
+        role_arn = terraform_data.ebs_role_ready.output
         service_account = "ebs-csi-controller-sa"
       }]
     }
@@ -68,10 +68,14 @@ module "eks" {
     })
   }
 
-  depends_on = [aws_iam_role_policy_attachment.ebs]
 
   tags = {
     Environment = "test"
     Project     = "ia-logs"
   }
+}
+
+resource "terraform_data" "ebs_role_ready" {
+  input      = aws_iam_role.ebs.arn
+  depends_on = [aws_iam_role_policy_attachment.ebs]
 }

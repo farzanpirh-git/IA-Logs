@@ -15,7 +15,7 @@ function Metrics({ metrics }: { metrics: DashboardResponse["metrics"] }) {
   return (
     <div
       aria-live="polite"
-      className="mb-[15px] grid grid-cols-4 gap-3 max-[920px]:grid-cols-2"
+      className="mb-[15px] grid grid-cols-3 gap-3 max-[920px]:grid-cols-2"
     >
       <StatsCard
         label="Matching events"

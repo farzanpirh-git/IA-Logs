@@ -6,3 +6,6 @@
 !evals/
 !evals/**
 **/__pycache__/
+**/*.pyc
+**/.env*
+**/*.sqlite*

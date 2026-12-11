@@ -269,3 +269,9 @@ COMMIT;
 
 -- Forward migration 005 adds nullable alert_emails facts_json (qualification snapshot),
 -- html_body and enrichment_json. Historical subject/body and delivery rows are retained.
+
+-- Optional local final-priority experiment (not installed by this schema):
+-- backend/adapters/candidate_scoring.py::SCHEMA defines candidate_observation_sets,
+-- candidate_observations, candidate_event_observations and candidate_final.
+-- Exact columns/keys/units/retry compatibility: specs/layers.md, Candidate
+-- observation / live-priority boundary. No active assessment or settings migration.

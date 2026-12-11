@@ -145,7 +145,7 @@ export default function Filters({
             <option>P1</option>
             <option>P2</option>
             <option>P3</option>
-            <option>P4</option>
+            <option value="P4">P4 · Low</option>
           </select>
         </Filter>
         <Filter title="Service">

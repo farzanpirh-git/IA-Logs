@@ -1,0 +1,4 @@
+# Keep evaluation tables portable and reviewable.
+*.csv text eol=lf
+# Preserve captured RFC email bytes, including CRLF and inline attachments.
+*.eml -text -diff

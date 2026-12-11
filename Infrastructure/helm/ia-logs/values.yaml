@@ -4,6 +4,7 @@ sqlite:
   fsGroup: 10001
 backend:
   image: ""
+  bootstrapSecret: ""
   port: 8000
   envConfigMap: ia-logs-backend-env
   envSecret: ""

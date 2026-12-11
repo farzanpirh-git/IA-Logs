@@ -1,11 +1,15 @@
-# Copy to values.local.yaml. Replace every example before installing.
+# Copy to values.local.yaml and use your verified ECR image digests.
+# Create backend.local.env/frontend.local.env ConfigMaps first (see README).
+# The bootstrap Secret is private and must contain key bootstrap-admin-password.
 backend:
   image: ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/ia-logs/backend:m4b-v1
-  # Set command/args only if the API overrides its Dockerfile in Compose.
-  # envSecret: ia-logs-app-secrets
+  bootstrapSecret: ia-logs-bootstrap
+  command: [uvicorn]
+  args: [backend.api.main:app, --host, 0.0.0.0, --port, "8000", --no-access-log]
 worker:
-  # Set image only if the worker builds from a different context/target.
-  command: [] # Required. Use the command/entrypoint from the repo's aws-worker service.
+  # Worker defaults to the same backend image with bundled pinned scoring assets.
+  command: [python, -m, backend.worker.queue]
+  args: [--scorer, kev]
 frontend:
   image: ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/ia-logs/frontend:m4b-v1
 gemma:

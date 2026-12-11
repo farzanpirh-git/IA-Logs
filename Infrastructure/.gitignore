@@ -37,3 +37,6 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Generated deployment bindings; retain local copies
+*.generated.yaml

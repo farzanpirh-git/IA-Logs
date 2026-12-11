@@ -7,6 +7,19 @@ import type {
 
 export type Priority = "P1" | "P2" | "P3" | "P4";
 
+export type AssessmentState = "assessed" | "unassessed" | "mixed";
+export type PriorityFilter = Priority | "unassessed";
+export interface InvestigationSuggestion {
+  priority: "P2";
+  label: string;
+  ruleId: string;
+  source: string;
+  backend: string;
+  reason: string;
+  customerImpact: "unknown";
+  rootCause: "unknown";
+}
+
 export interface LogSource {
   cluster: string;
   namespace: string;
@@ -27,7 +40,7 @@ export interface ReportScope {
   pod?: string;
   container?: string;
   service?: string;
-  priority?: Priority;
+  priority?: PriorityFilter;
   minEventsPerMinute?: number;
   search?: string;
 }
@@ -44,6 +57,7 @@ export interface LogAssessment {
   templateId: EntityId;
   priority: Priority;
   provisional?: boolean;
+  assessmentState?: AssessmentState;
   reason: string | null;
   modelVersion: string;
   scoringSetVersion: number;
@@ -55,17 +69,23 @@ export interface LogAssessment {
 export interface LogEvent {
   id: EntityId;
   templateId: EntityId;
-  assessmentId: EntityId;
+  assessmentId?: EntityId;
+  finalPriority?: PriorityFilter;
   timestamp: UtcDateTime;
   originalText: string;
   source: LogSource;
+  investigationSuggestion?: InvestigationSuggestion | null;
 }
 
 export interface RankedLogRow {
   template: LogTemplate;
-  /** Highest historical priority among matches in this report scope. */
-  priority: Priority;
+  /** Final priority among matching events; Unassessed is distinct from P4. */
+  priority: PriorityFilter;
+  finalReason?: string;
   provisional?: boolean;
+  assessmentState?: AssessmentState;
+  unassessedEventCount?: number;
+  investigationSuggestion?: InvestigationSuggestion | null;
   firstObservedAt: UtcDateTime;
   lastObservedAt: UtcDateTime;
   eventCount: number;
@@ -77,11 +97,14 @@ export interface DashboardMetrics {
   criticalPatterns: number;
   highPriorityPatterns: number;
   reportingServices: number;
+  unassessedEvents?: number;
+  unassessedPatterns?: number;
+  investigationSuggestions?: number;
 }
 
 export interface LogVolumeBucket {
   startAt: UtcDateTime;
-  counts: Record<Priority, number>;
+  counts: Record<Priority, number> & { unassessed?: number };
 }
 
 export interface SourceOptions {

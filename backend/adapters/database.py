@@ -28,8 +28,16 @@ def transaction(db, write=False):
 
 
 def initialize():
-    if os.environ.get("IA_LOGS_PROFILE") != "local":
-        raise RuntimeError("Local bootstrap requires IA_LOGS_PROFILE=local")
+    profile = os.environ.get("IA_LOGS_PROFILE")
+    if profile not in ("local", "eks"):
+        raise RuntimeError("Bootstrap requires IA_LOGS_PROFILE=local or eks")
+    bootstrap = "admin"
+    if profile == "eks":
+        filename = os.environ.get("BOOTSTRAP_ADMIN_PASSWORD_FILE")
+        bootstrap = (Path(filename).read_text().rstrip("\n") if filename
+                     else os.environ.get("BOOTSTRAP_ADMIN_PASSWORD", ""))
+        if not 12 <= len(bootstrap) <= 1024 or bootstrap.lower() == "adminadminadmin":
+            raise RuntimeError("EKS bootstrap requires a non-default private password of 12–1024 characters")
     with closing(connect()) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version == 0:
@@ -53,13 +61,26 @@ def initialize():
         elif version != 5:
             raise ValueError(f"Unsupported schema version {version}")
         with transaction(db, write=True):
-            if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+            fresh = not db.execute("SELECT 1 FROM users LIMIT 1").fetchone()
+            if profile == "eks" and not fresh:
+                from argon2.exceptions import VerifyMismatchError
+                admin = db.execute("SELECT password_hash FROM users WHERE username='admin'").fetchone()
+                if admin:
+                    try:
+                        passwords.verify(admin[0], "admin")
+                    except VerifyMismatchError:
+                        pass
+                    else:
+                        raise RuntimeError("Rotate the local default account before using this database on EKS")
+            if fresh:
                 db.execute("INSERT INTO users(username,password_hash) VALUES ('admin',?)",
-                           (passwords.hash("admin"),))
+                           (passwords.hash(bootstrap),))
             from backend.adapters.settings import SQLiteSettings
             settings = SQLiteSettings(db)
             settings.initialize_questions()
             settings.initialize_chat_prompt()
+            if profile == "eks" and fresh and os.environ.get("CHAT_BASE_URL") and os.environ.get("CHAT_MODEL_ID"):
+                settings.save_endpoint("deployment-chat")
 
 
 if __name__ == "__main__":

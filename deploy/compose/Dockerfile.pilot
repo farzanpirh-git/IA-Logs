@@ -1,0 +1,8 @@
+# Reuse local images; never push or retag the main runtime images.
+FROM --platform=linux/amd64 ia-logs-backend:m4b-v1-amd64 AS scoring-assets
+FROM ia-logs-backend:m3
+WORKDIR /app
+COPY --from=scoring-assets /opt/ia-logs/models/kev /opt/ia-logs/models/kev
+COPY backend backend
+COPY evals evals
+ENV KEV_MODEL_DIR=/opt/ia-logs/models/kev HF_HUB_OFFLINE=1 KEV_INTRA_OP_THREADS=2

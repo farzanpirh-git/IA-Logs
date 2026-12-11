@@ -45,15 +45,24 @@ def dashboard(request: Report, repo: Reports):
     if 7 * 86400 <= duration <= 31 * 86400:
         interval = 86400
     bucket_start = floor(request.start / 86400) * 86400 if interval == 86400 else request.start
-    buckets = [dict(startAt=utc(bucket_start + i * interval), counts=dict(P1=0, P2=0, P3=0, P4=0))
+    final_only=getattr(repo,'final_only',False)
+    priorities=('P1','P2','P3','P4') if final_only else ('P1','P2','P3','P4','unassessed')
+    buckets = [dict(startAt=utc(bucket_start + i * interval), counts=dict.fromkeys(priorities,0))
                for i in range(ceil((request.end - bucket_start) / interval))]
     for slot, priority, count in repo.volume(request, interval, bucket_start):
         buckets[slot]["counts"][priority] = count
     metrics = dict(matchingEvents=sum(r["eventCount"] for r in rows),
                    criticalPatterns=sum(r["priority"] == "P1" for r in rows),
                    highPriorityPatterns=sum(r["priority"] == "P2" for r in rows),
+                   unassessedEvents=sum(r.get('unassessedEventCount',0) for r in rows),
+                   unassessedPatterns=sum(r.get('unassessedEventCount',0)>0 for r in rows),
+                   investigationSuggestions=sum(r.get('investigationSuggestion') is not None for r in rows),
                    reportingServices=len({r["template"]["service"] for r in rows}))
-    return dict(scope={"from": utc(request.start), "to": utc(request.end), **request.filters},
+    filters=dict(request.filters)
+    if final_only:
+        for field in ('investigationSuggestions','unassessedEvents','unassessedPatterns'):metrics.pop(field,None)
+        if filters.get('priority')=='unassessed':filters['priority']='P4'
+    return dict(scope={"from": utc(request.start), "to": utc(request.end), **filters},
                 metrics=metrics, intervalSeconds=interval, buckets=buckets, sourceOptions=repo.options(request),
                 ranked=request.paginate(rows[request.offset:request.offset + request.size], len(rows)))
 

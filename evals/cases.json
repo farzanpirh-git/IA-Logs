@@ -313,5 +313,103 @@
     "setup": "Existing 4A AWS resources in account 123456789012/us-east-1, deleted local services state, profile ia-logs; raw trigger disabled.",
     "input": "Declare optional raw_logan_lambda_arn and raw_logan_cluster, validate, verify identity/region and live resource IDs/settings, import each matching address, list state and inspect refreshed Terraform plan.",
     "expected": "Validation passes. Recovered local state includes 12 configured resources: six S3 resources, two queues, two queue-policy resources, SES sender identity and backend IAM policy. Raw Lambda notification stays absent with null ARN. Existing AWS resources are not created, updated or deleted by recovery; plan differences are reported, no apply. State/inputs/plan/checkpoints remain ignored locally."
+  },
+  {
+    "id": "M4B-PREP-ECR",
+    "owner": "Infrastructure/terraform/eks and Infrastructure/README.md",
+    "setup": "Recovered services state and five named ECR repositories in account 123456789012/us-east-1; no EKS cluster. Existing private EKS tfvars.",
+    "input": "Verify services input equality, current administrator CIDR, same-AZ worker subnet references and instance support; validate, save ECR-only targeted plan and inspect action/resource list; compare S3 notifications.",
+    "expected": "Only backend/frontend/gemma/logan/logsim ECR instances are in the targeted resource change list; existing repositories are no-op. No cluster, VPC, IAM or services resources can be acted on by the saved plan. Both node groups use public_subnets[0] with one On-Demand x86 node each. Private plans remain ignored. Stop for user review/application before image pushes or EKS; services/notifications unchanged."
+  },
+  {
+    "id": "M4B-IMAGES-HELM",
+    "owner": "backend/adapters, backend/Dockerfile, apps/web and Infrastructure/helm",
+    "setup": "Two vacant immutable m4b-v1 ECR tags, existing three platform images, temporary SQLite, rendered Helm only.",
+    "input": "Build linux/amd64 backend with pinned assets and frontend with internal API origin. Test missing/default/valid EKS bootstrap, rerun/account preservation, packaged scorer with network disabled and same-origin frontend proxy. Render chart with Secret/config references and missing-secret rejection, verify all five ECR manifests.",
+    "expected": "Backend includes worker and exact pinned offline assets with unchanged model version/policy. Local defaults compatible; EKS rejects missing/default bootstrap, stores hash, requires rotation and preserves accounts/history on retry. Init gates API/worker, Secret only in init, shared SQLite and Pod Identity, capture email and correct Gemma endpoint. Frontend proxy resolves backend internally, browser URL same-origin. Only two verified images pushed; all five tags present and amd64; no EKS apply/install or services/notification change."
+  },
+  {
+    "id": "M4B-MANUAL-ACCEPT",
+    "owner": "Infrastructure, backend/worker and evals",
+    "setup": "Two Ready nodes, prepared digest-pinned values, raw Lambda trigger absent, local 4A queue worker stopped; email capture.",
+    "input": "Deploy app/Gemma then Fluent Bit/generators. Select one newly uploaded raw object and invoke LogAn synchronously; verify committed SQLite batch, replay same raw object, authenticate through Next.js and chat with Gemma, restart backend and query persisted batch/thread.",
+    "expected": "All workloads Ready. One raw object yields Parquet and success marker consumed by EKS worker. Identical replay returns already_complete, same batch events and no added assessment/scorer calls. Chat uses Gemma and persists across backend replacement on same PVC. Main local app intact, no raw Lambda notification and no SES send; automatic raw ingestion remains pending."
+  },
+  {
+    "id": "M4B-SIX-SOURCES",
+    "owner": "evals / live EKS ingestion acceptance",
+    "setup": "Existing ia-logs-m4b cluster, seven generators, capture-only email, raw S3 trigger disabled, ia-logs AWS profile in us-east-1.",
+    "input": "Select one fresh raw object per nginx/mysql/haproxy/redis/postgres/mongodb source; invoke LogAn synchronously and wait for SQLite commit plus authenticated Next.js dashboard/detail checks before starting the next source.",
+    "expected": "Six independent pass/fail results with actual event counts; actual Parquet rows equal committed SQLite and dashboard counts. Service, cluster, namespace, node, pod and container match each manifest on displayed events. No concurrent invocation or automatic raw trigger; capture-only email, rules and scoring unchanged. Failures reported without blind invocation retry."
+  },
+  {
+    "id": "M4B-KEV-DIAGNOSTIC",
+    "owner": "evals / offline deployed-image scoring diagnosis",
+    "setup": "Exact deployed backend image, read-only SQLite exports and pinned model assets; no live scorer writes.",
+    "input": "Compare approved Apache AH01102, fresh HAProxy no-server and benign control. Capture worker/reference state, ten questions, option logits/probabilities, accepted evidence, token IDs and positions. Compare supplied Python and official ONNX layout, individual questions and right-padding.",
+    "expected": "Identify first measured divergence; distinguish stored scorer version, evidence change, ONNX integration and model/policy limits. All full per-question diagnostics saved; live SQLite, thresholds, alerts and deployment untouched."
+  },
+  {
+    "id": "PILOT-UNASSESSED",
+    "owner": "domain, SQLite reports, API, web",
+    "setup": "Temporary real SQLite with zero-evidence Kev, nonzero-evidence provisional P4, genuine P4 and stub records.",
+    "input": "Query all, P4 and unassessed, including mixed-history/source/time/search filters, chart and details.",
+    "expected": "Zero-evidence Kev displays Unassessed; no stored priority mutation. Chart and filters exclude it from P4. Genuine/provisional-nonzero/stub P4 remain distinct. All counts and details reconcile."
+  },
+  {
+    "id": "PILOT-HAPROXY",
+    "owner": "domain / application read projection",
+    "setup": "Explicit local flag, pilot source identity and real fresh imported events.",
+    "input": "Parsed HAProxy no-server, other HAProxy error, exact same text in non-HAProxy source, HTTP 200, embedded/multiline phrase and flag/profile off.",
+    "expected": "Only trusted pilot HAProxy no-server receives separate rule-sourced P2 investigation suggestion. Kev remains visible; impact/root cause unknown; suggestions never mutate assessment or trigger alert delivery."
+  },
+  {
+    "id": "PILOT-LOCAL-E2E",
+    "owner": "Compose / evals",
+    "setup": "New isolated Compose project/SQLite and loopback port; no AWS credentials; capture email.",
+    "input": "Fresh LogSynth -> real local LogAn -> normal Parquet import -> Next.js dashboard/detail checks, batch replay, offline simpler questions.",
+    "expected": "All four controls observed with fresh UTC timestamps; replay adds no events/assessments/calls. Real model comparison reports actual coverage/discrimination separately without changing active questions. Main/EKS untouched."
+  },
+  {
+    "id": "EVAL-SEVEN-CLEAN",
+    "owner": "evals",
+    "setup": "Frozen seven-service labels and real original events, development and held-out variants; isolated offline Kev.",
+    "input": "Compare exact current A with clean B/current questions and clean C/observable questions. Exercise missing originals/normalized-away codes, HTTP 200, timestamp/PID stripping and input invariance.",
+    "expected": "A matches current scorer, B/C have identical clean evidence. No labels/counts/windows leak. Reliable fields retain provenance; absent fields stay unknown. Per-case/split metrics and serious symptom misses are reported without policy changes."
+  },
+  {
+    "id": "PILOT-MYSQL",
+    "owner": "domain, report projection and local acceptance",
+    "setup": "Independent local-only MySQL flag and expected source identity; fresh InnoDB page-corruption and normal/wrong-source controls.",
+    "input": "Full InnoDB corruption assertion and page-corruption variant; normal, ambiguous, wrong service/container/pod, embedded/trailing/multiline strings, flag/profile off.",
+    "expected": "Only valid source/envelope/explicit assertions receive separate rule-sourced P2 investigation suggestions. HAProxy rule remains unchanged; Kev/Unassessed remains visible. No email queued."
+  },
+  {
+    "id": "EVAL-SEVEN-E2E",
+    "owner": "evals / Compose",
+    "setup": "Fresh Compose project and SQLite, no AWS credentials, capture email, fresh LogSynth events and actual LogAn artifacts.",
+    "input": "Import labeled batches using unchanged real Kev A, capture A outputs, offline B/C without a DB mount, development then heldout; verify Next.js and replay.",
+    "expected": "All case counts/source metadata/expected rule outcomes reconcile. Replay adds no events, assessments or scoring calls. Active questions remain unchanged, zero email queued; main approved hash remains unchanged."
+  },
+  {
+    "id": "CANDIDATE-FINAL-V1",
+    "owner": "domain/application/adapters/web/local evaluation",
+    "setup": "Fresh local candidate DB and real LogAn/Kev observations; original 28 cases plus recovery, recurrence, impact, missing source and conflict controls.",
+    "input": "Map all ten questions; inspect producer schema; cache observations separately from live priority; exercise final-only report filters/buckets/details, default/muted/always-eligible alert decisions and capture replay.",
+    "expected": "Expected/actual final results reported for every case; P1 only verified critical conditions, P2 rule floors, P3 isolated failures, P4 correlated recoveries/routine success, distinct Unassessed. Same evidence counted once. Cache identity separates varying status/code; replay creates no new events/observations/calls/digests. No main database/settings/AWS mutation; production views hide diagnostics."
+  },
+  {
+    "id": "CANDIDATE-FOUR-PRIORITIES-V2",
+    "owner": "domain/report adapters/web/local evaluation",
+    "setup": "Existing isolated 43-scenario archive and SQLite; preserve cached real Kev observations and captures.",
+    "input": "Recompute v2 with former Unassessed labels mapped to P4. Missing/untrusted source with claimed critical telemetry; insufficient/normal/recovered evidence; all report filters and bucket totals; archive/finalization/capture replay.",
+    "expected": "43/43 expected finals; events P1=12/P2=37/P3=9/P4=58. P1\u2013P3 unchanged, internal P4 reasons retained but omitted from public responses/UI. Default P4 produces no alerts; no new inference, events, observations or digests on replay. Main DB/AWS untouched."
+  },
+  {
+    "id": "EMAIL-CANDIDATE-V2-LOCAL",
+    "owner": "local acceptance / candidate priority / normal email adapters",
+    "setup": "Fresh isolated Compose SQLite; real LogSynth and LogAn, pinned Kev, final-priority-v2, capture delivery and existing local Gemma.",
+    "input": "Six new Apache AH01102 events with explicit synthetic trusted telemetry (200 requests,150 failed,2 affected pods), then import/finalize/capture/replay. Separately import six ambiguous HAProxy events with no live impact facts. Inspect canonical alternatives, inline-logo preview and actual incident links.",
+    "expected": "P1 appears in Next.js and creates exactly one captured email. Replay creates zero events/observations/calls/emails/captures. P4 creates no incident/digest. Subject contains final P1, cluster, service. Body has original IA-Logs logo, escaped readable template, exact recorded UTC window and six matching events. Real Gemma selections are grounded read-only checks; unavailable LLM retains complete facts and is reported. Local authenticated links resolve correct incident. No AWS/EKS/GitHub/live-send changes."
   }
 ]

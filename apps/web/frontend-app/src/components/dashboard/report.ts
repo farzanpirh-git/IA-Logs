@@ -1,4 +1,4 @@
-import type { Priority, ReportScope } from "@/types/logs.dto";
+import type { PriorityFilter, ReportScope } from "@/types/logs.dto";
 
 export const sourceFields = [
   "cluster",
@@ -51,8 +51,8 @@ export function toReportScope({
     ),
     from: new Date(start).toISOString(),
     to: new Date(end).toISOString(),
-    priority: ["P1", "P2", "P3", "P4"].includes(priority)
-      ? (priority as Priority)
+    priority: priority === "unassessed" ? "P4" : ["P1", "P2", "P3", "P4"].includes(priority)
+      ? (priority as PriorityFilter)
       : undefined,
     service: service || undefined,
     minEventsPerMinute: minEventsPerMinute || undefined,

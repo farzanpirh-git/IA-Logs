@@ -22,6 +22,29 @@ spec:
       securityContext:
         fsGroup: {{ .Values.sqlite.fsGroup }}
         fsGroupChangePolicy: OnRootMismatch
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      initContainers:
+        - name: migrate
+          image: {{ required "backend.image is required" .Values.backend.image | quote }}
+          command: ["python", "-m", "backend.adapters.database"]
+          envFrom:
+            - configMapRef:
+                name: {{ .Values.backend.envConfigMap }}
+          env:
+            - name: IA_LOGS_PROFILE
+              value: eks
+            - name: SQLITE_PATH
+              value: /data/ia-logs.sqlite
+            - name: BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "backend.bootstrapSecret is required for EKS bootstrap" .Values.backend.bootstrapSecret | quote }}
+                  key: bootstrap-admin-password
+          resources: {{- toYaml .Values.backend.resources | nindent 12 }}
+          volumeMounts:
+            - {name: sqlite, mountPath: /data}
       containers:
         - name: api
           image: {{ required "backend.image is required" .Values.backend.image | quote }}
@@ -42,6 +65,8 @@ spec:
                 name: {{ . }}
           {{- end }}
           env:
+            - name: IA_LOGS_PROFILE
+              value: eks
             - name: AWS_REGION
               value: {{ .Values.awsRegion | quote }}
             - name: AWS_DEFAULT_REGION
@@ -65,6 +90,8 @@ spec:
                 name: {{ . }}
           {{- end }}
           env:
+            - name: IA_LOGS_PROFILE
+              value: eks
             - name: AWS_REGION
               value: {{ .Values.awsRegion | quote }}
             - name: AWS_DEFAULT_REGION

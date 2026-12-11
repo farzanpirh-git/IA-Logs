@@ -25,7 +25,7 @@ class ScopeReport(Body):
     pod: str | None = None
     container: str | None = None
     service: str | None = None
-    priority: Literal["P1", "P2", "P3", "P4"] | None = None
+    priority: Literal["P1", "P2", "P3", "P4", "unassessed"] | None = None
     search: str | None = None
     minEventsPerMinute: float | None = Field(default=None, ge=0, allow_inf_nan=False)
 

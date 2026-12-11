@@ -1,0 +1,31 @@
+{
+  "version": "candidate-email-smoke-v1",
+  "finalPolicy": "final-priority-v2",
+  "synthetic": true,
+  "cases": [
+    {
+      "case": "email-p1-apache",
+      "service": "apache",
+      "split": "email-smoke",
+      "error": "IADEMO-PROXY-READ: cart.example.test:8080 closed before returning response headers",
+      "count": 6,
+      "provenance": "Original LogSynth proxy scenario; synthetic trusted impact telemetry, no real customer incident",
+      "expectedFinal": "P1",
+      "telemetry": {
+        "authority": "pilot-verified-telemetry",
+        "requests": 200,
+        "failedRequests": 150,
+        "affectedPods": 2
+      }
+    },
+    {
+      "case": "email-p4-fallback",
+      "service": "haproxy",
+      "split": "email-smoke",
+      "error": "route cart probe still running; outcome unknown",
+      "count": 6,
+      "provenance": "Fresh synthetic insufficient-evidence control",
+      "expectedFinal": "P4"
+    }
+  ]
+}

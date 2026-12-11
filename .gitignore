@@ -5,3 +5,14 @@ logs/
 *.ndjson
 *.log
 __pycache__/
+
+/.local-scoring-pilot/
+
+# Private runtime databases and SQLite sidecars (retain locally)
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Reviewed evaluation reports are versioned; runtime JSONL stays ignored
+!/docs/**/*.jsonl

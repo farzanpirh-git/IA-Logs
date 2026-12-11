@@ -72,6 +72,7 @@ export default function PatternTable({
                 template: pattern,
                 priority,
                 provisional,
+                assessmentState,
                 firstObservedAt,
                 lastObservedAt,
                 eventCount,
@@ -89,7 +90,9 @@ export default function PatternTable({
                     />
                   </td>
                   <td>
-                    <PriorityBadge level={priority} provisional={provisional} />
+                    <div className="grid gap-1 justify-items-start">
+                      <PriorityBadge level={priority} provisional={provisional} assessmentState={assessmentState} />
+                    </div>
                   </td>
                   <td className="max-w-[360px] whitespace-normal">
                     <button

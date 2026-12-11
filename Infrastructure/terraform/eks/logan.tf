@@ -75,7 +75,7 @@ resource "aws_lambda_function" "logan" {
   role                           = aws_iam_role.logan[0].arn
   memory_size                    = 3008
   timeout                        = 300
-  reserved_concurrent_executions = 1
+  reserved_concurrent_executions = -1
 
   ephemeral_storage { size = 2048 }
 
