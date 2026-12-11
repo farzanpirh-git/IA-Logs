@@ -6,7 +6,7 @@ upstream chart archives are distribution artifacts with their own terms.
 
 | Component | Version or revision | License information |
 | --- | --- | --- |
-| [LogSynth](https://pypi.org/project/logsynth/0.3.1/) | 0.3.1 | MIT. The adapted Nginx preset carries the [LogSynth MIT license and copyright notice](LICENSES/LogSynth-MIT.txt). |
+| [LogSynth](https://pypi.org/project/logsynth/0.3.1/) | 0.3.1 | MIT. `Infrastructure/simulator/templates/nginx-error.yaml` adapts diagnostic examples from the pinned package's `logsynth/presets/nginx-error.yaml`. The complete [LogSynth MIT license and copyright notice](LICENSES/LogSynth-MIT.txt) accompanies the adapted template. |
 | [LogAn](https://raw.githubusercontent.com/Log-Analyzer/LogAn/70d49757b3994050521cc6a4045c14ceee869848/LICENSE) | `70d49757b3994050521cc6a4045c14ceee869848` | Apache-2.0. The Dockerfile copies the upstream license to `/opt/app/LOGAN-LICENSE`. |
 | [Drain3-rs](https://github.com/Log-Analyzer/Drain3-rs/tree/70e76b8a8a87663092a55b41d1a185bcb4d12f88) | `70e76b8a8a87663092a55b41d1a185bcb4d12f88`, wheel 0.9.11 | The pinned project and wheel metadata declare MIT. The wheel contains no license file. Obtain the applicable copyright and permission notice before image redistribution. |
 | [Fluent Bit](https://github.com/fluent/fluent-bit/blob/v5.2.1/LICENSE) and [Fluent Helm chart](https://github.com/fluent/helm-charts/blob/fluent-bit-0.59.0/LICENSE) | 5.2.1 and chart 0.59.0 | Apache-2.0. The upstream chart is downloaded during installation. Local values are project configuration. |
