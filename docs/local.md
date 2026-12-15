@@ -73,3 +73,51 @@ sqlite3 "$backup_dir/ia-logs-backup.sqlite" 'PRAGMA integrity_check;'
 Confirm the integrity check prints `ok` and retain the captured emails separately if you need the rendered records.
 
 `docker compose down` for the selected release project stops the services and keeps the volumes. Reuse the project name when restarting. Add `--volumes` only when retiring the demo and after verifying any backup you need. Removing volumes deletes the database, captured email, generated archive, setup state and cached model for that project.
+
+
+## Verify the final-priority API after account setup
+
+Complete the existing one-time `setup show-token` / `setup set-password` flow first. The evaluator does not redeem tokens, create accounts, guess a default password, or rotate an account. It logs in through Next.js using an explicitly supplied private JSON credential file, and uses the same source for an already initialized test instance. A pending password rotation must be completed through the normal account flow before evaluation.
+
+Create the credential file outside the checkout in a private terminal. Values are entered through hidden prompts; only its path is placed in the command line or environment:
+
+```sh
+private_eval_dir=$(mktemp -d)
+export IA_LOGS_EVAL_CREDENTIALS_FILE="$private_eval_dir/credentials.json"
+python3 - <<'PYCREDS'
+import getpass, json, os
+username = input("Existing username [admin]: ").strip() or "admin"
+password = getpass.getpass("Existing password: ")
+fd = os.open(os.environ["IA_LOGS_EVAL_CREDENTIALS_FILE"], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+with os.fdopen(fd, "w") as out:
+    json.dump({"username": username, "password": password}, out)
+PYCREDS
+```
+
+After running the demo, copy its generated synthetic fixture data to an ignored local directory; this supplies the expected event/source metadata, not login credentials:
+
+```sh
+mkdir -p .local-scoring-pilot/release-api
+dc run --rm --no-deps -v "$PWD/.local-scoring-pilot/release-api:/eval-output" worker \
+  python -c 'import shutil; shutil.copytree("/demo", "/eval-output", dirs_exist_ok=True)'
+python3 evals/check_final_priority_api.py \
+  --url "http://127.0.0.1:$WEB_PORT" \
+  --archive .local-scoring-pilot/release-api/stages/all \
+  --credentials-file "$IA_LOGS_EVAL_CREDENTIALS_FILE"
+```
+
+The evaluator checks P1–P4 filters, event/bucket counts, original logs and Kubernetes source fields, ordering, and absence of private scoring diagnostics. It writes only report/detail artifacts under `--archive`; it never writes credentials there. Keep those artifacts synthetic and outside commits. Delete the private credential file when finished.
+
+Credential-source contract (eval-owned, no production-auth change): a current-user-owned regular JSON file, owner-only permissions (for example 0600), at most 16 KiB, with nonempty string username (up to 100 characters) and password (up to 1,024 characters). Symlinks, public permissions and malformed files fail before login, with no file contents echoed. Missing or rejected credentials do not trigger fallback or account changes. The URL must use HTTPS or loopback HTTP, have no credentials/query/fragment, and login redirects are not followed. Authentication errors are sanitized; cookies, CSRF/setup tokens and passwords never enter reports or CLI output.
+
+Regression case `EVAL-RELEASE-SETUP`: fresh local SQLite + real existing setup CLI redemption + normal API login through an explicit private credential source; repeat login against the initialized account, reject default/token login, missing/unsafe/malformed sources and pending rotation, preserve all existing report assertions, and verify no credential output or rewriting. The public source distribution has no internal Spec.md/layer-case catalog; this guide and the focused runnable eval tests own this verification contract.
+
+
+Run the focused setup/eval regressions in the release worker image (each test uses its own temporary database):
+
+```sh
+dc run --rm --no-deps worker python -m unittest -v \
+  evals.test_local_setup evals.test_final_priority_api_setup
+```
+
+Verified on 2026-12-15 against public main ec88c96 plus this eval patch: all nine tests passed. A fresh release project on loopback port 3114 completed existing CLI setup, generated/imported the two-case demo, and passed the evaluator twice using the same explicit private credential source: 12 events (P1=6, P2=0, P3=0, P4=6), both source cases passed, four filters/buckets reconciled, and no internal scoring diagnostics or credential/CSRF output. The normal demo captured one local email; replay added none. No setup/auth/scoring/AWS production code was modified.
