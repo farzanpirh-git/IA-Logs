@@ -31,6 +31,13 @@ bash scripts/run_release_demo.sh
 
 In a private terminal, copy the single-use token from the first setup command and enter it when the second command prompts you. Choose an admin password of 8–1,024 characters. If port 3100 is in use, set `WEB_PORT` to a free port and open that address. The demo generates fresh synthetic logs. Sign in as `admin` and look for the Apache P1 in the dashboard. [Open the local dashboard](http://127.0.0.1:3100/)
 
+## Runtime and verification
+
+| Profile | Runtime | Release verification |
+| --- | --- | --- |
+| Local Compose | Loopback dashboard, SQLite, `final-priority-v2`, captured email and optional Gemma chat | **12 synthetic events, one captured incident email, zero extra scorer calls or captures on replay.** The demo P1 uses synthetic impact telemetry. |
+| AWS/EKS preview | One backend pod with SQLite, S3/SQS ingestion and the legacy CPU Kev template scorer | Terraform validation and Helm lint and render passed for the release. A fresh packaged rollout, runtime Pod Identity and live SES still need validation. |
+
 ## Documentation
 
 - [Local Compose guide](docs/local.md) for requirements, setup, configuration, backups and teardown
