@@ -1,6 +1,6 @@
 # AWS and EKS deployment preview
 
-The EKS preview is a single-backend lab topology. It uses Fluent Bit to ship Kubernetes logs to S3, LogAn Lambda to publish Parquet and a completion manifest, and SQS to deliver manifest references to the IA-Logs worker. A separate frontend serves the dashboard, and an internal Gemma endpoint supports chat. A fresh run of the v0.1.0 package on EKS is pending.
+The EKS preview runs FastAPI and the queue worker in a single backend pod with a persistent SQLite volume. It uses Fluent Bit to ship Kubernetes logs to S3, LogAn Lambda to publish Parquet and a completion manifest, and SQS to deliver manifest references to the IA-Logs worker. A separate frontend serves the dashboard, and an internal Gemma endpoint supports chat. Terraform validation and Helm lint and render passed for the release. A fresh packaged rollout, runtime Pod Identity and live SES delivery still need validation.
 
 ## Prepare the lab
 
@@ -28,11 +28,11 @@ helm lint Infrastructure/helm/log-simulator --set image.repository=example.inval
 
 ## Deployment order
 
-1. Review the services plan in the intended account and region. Leave `raw_logan_lambda_arn` unset for initial bring-up so the existing completion notification stays independent of the raw-processor trigger.
+1. Review the services plan in the intended account and region. Keep `raw_logan_lambda_arn = null` for initial bring-up. The services root still configures the processed-manifest notification to SQS.
 2. Reserve the ECR repositories before creating the cluster. Build the five lab workload images for Linux amd64 and use unique immutable tags. The backend uses Docker target `eks`. The frontend uses `API_ORIGIN=http://ia-logs-backend:8000` at build time. Pass the LogAn manifest digest as `logan_image_digest` for Lambda.
 3. Create the app namespace, nonsecret ConfigMaps and private bootstrap Secret. The Secret needs the `bootstrap-admin-password` key. Use the [application values](../Infrastructure/helm/ia-logs/values.lab.yaml.example) and [backend configuration template](../Infrastructure/helm/ia-logs/backend.configmap.env.example) to bind the installed chart. Keep capture enabled.
 4. Render the Fluent Bit values from Terraform's `fluentbit_values` output. Deploy the Fluent Bit Helm chart at version 0.59.0 in `logging`, then deploy the optional LogSynth chart in `log-generators`. If migrating an existing service account, review the Pod Identity association and old role annotation before restarting the collector.
-5. With the raw trigger disabled, process one selected synthetic S3 object per manual Lambda invocation and wait for its manifest and completion import. Earlier lab runs used sequential invocation under the available quota. Review a separate services plan before enabling automatic raw processing so the completion notification is preserved.
+5. **Invoke LogAn manually first.** With the raw trigger disabled, invoke Lambda synchronously with one S3 `ObjectCreated` record for a selected synthetic raw object. Use the archive bucket, the URL-encoded object key, ETag and size. Wait for both Parquet files and `_SUCCESS.json`, then confirm the SQS worker imported that batch. Repeat one object at a time to stay within the lab quota. Review a separate services plan before enabling automatic raw processing so the completion notification is preserved. [Lambda event handler](../Infrastructure/logan-lambda/handler.py)
 
 ## Verify and operate
 
